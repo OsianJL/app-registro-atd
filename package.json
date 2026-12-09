@@ -1,0 +1,30 @@
+{
+  "name": "app-registro-atd",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0"
+  },
+  "scripts": {
+    "dev": "npm run build && wrangler dev --local --ip 127.0.0.1 --port 5173",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.vite.json",
+    "build": "vite build",
+    "check": "npm run typecheck && npm run build",
+    "preview": "wrangler dev --local --ip 127.0.0.1 --port 4173",
+    "test:smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.2",
+    "wrangler": "4.172.1"
+  }
+}
