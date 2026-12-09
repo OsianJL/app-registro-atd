@@ -12,6 +12,7 @@
     "build": "vite build",
     "check": "npm run typecheck && npm run build",
     "preview": "wrangler dev --local --ip 127.0.0.1 --port 4173",
+    "test": "node --experimental-strip-types --experimental-sqlite --test scripts/domain.test.mjs scripts/schema.test.mjs",
     "test:smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
