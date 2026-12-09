@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Icon } from './Icon';
+import { ActionForm } from './form/ActionForm';
 
 const sections = [
   {
@@ -7,8 +8,8 @@ const sections = [
     title: 'Nueva actuación',
     icon: 'add',
     description: 'Registra las actuaciones de transformación digital que realizas.',
-    emptyTitle: 'Formulario en preparación',
-    emptyDescription: 'El formulario de registro se habilitará en una próxima fase.',
+    emptyTitle: 'Registro de actuaciones',
+    emptyDescription: 'El formulario estará disponible cuando se habilite el acceso de agentes.',
   },
   {
     path: '/mis-registros',
@@ -72,15 +73,23 @@ export function App() {
             <p>{activeSection.description}</p>
           </header>
 
-          <section className="empty-state" aria-labelledby="estado-titulo">
-            <div className="empty-state-content">
-              <h2 id="estado-titulo">{activeSection.emptyTitle}</h2>
-              <p>{activeSection.emptyDescription}</p>
-            </div>
-            <div className="empty-state-art" aria-hidden="true">
-              <span className="empty-state-icon"><Icon name={activeSection.icon} /></span>
-            </div>
-          </section>
+          {import.meta.env.MODE === 'demostracion' && activeSection.path === '/' ? (
+            <ActionForm profile={{
+              id: 'agente-demo',
+              atdCode: 'ATD-DEMO',
+              employmentOffice: 'Oficina de demostración',
+            }} />
+          ) : (
+            <section className="empty-state" aria-labelledby="estado-titulo">
+              <div className="empty-state-content">
+                <h2 id="estado-titulo">{activeSection.emptyTitle}</h2>
+                <p>{activeSection.emptyDescription}</p>
+              </div>
+              <div className="empty-state-art" aria-hidden="true">
+                <span className="empty-state-icon"><Icon name={activeSection.icon} /></span>
+              </div>
+            </section>
+          )}
         </div>
       </main>
     </div>

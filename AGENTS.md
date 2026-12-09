@@ -6,6 +6,7 @@
 - Mantén los tipos del navegador y del Worker en sus configuraciones de TypeScript respectivas. Añade dependencias solo si aportan funcionalidad necesaria y actualiza `package-lock.json` cuando cambien.
 - Usa HTML semántico, navegación por teclado, foco visible y contraste suficiente. Comprueba el diseño en escritorio y en pantallas estrechas. Escribe la interfaz en español.
 - Conserva las definiciones de campos y las reglas en `src/domain/`. Mantén estables los IDs de catálogo y conserva los literales y el orden oficiales de exportación. Cualquier cambio en las métricas, las opciones, la validación del Excel o sus 24 columnas requiere autorización.
+- Reutiliza el dominio desde `src/form/`. Usa `npm run dev` para probar el formulario con datos ficticios, en memoria y con validación local. Mantén el perfil de demostración aislado de la compilación habitual y del futuro acceso de agentes.
 - Usa `npm ci`, `npm run check`, `npm test` y `npm run test:smoke` contra `npm run preview` para validar cambios. Comprueba también las rutas afectadas en un navegador cuando cambie la interfaz.
 - Versiona las migraciones SQL en `migrations/` y pruébalas primero en local. Cuando se habilite la persistencia, usa un binding específico del proyecto y conserva en cada actuación la instantánea del código ATD y de la oficina.
 - Mantén credenciales y variables privadas fuera de Git. Usa datos sintéticos y evita registrar indicadores de vulnerabilidad o textos libres en logs. Usar datos reales requiere autorización y revisión de privacidad.

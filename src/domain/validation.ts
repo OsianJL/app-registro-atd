@@ -3,9 +3,9 @@ import { actionFieldOrder, actionFields } from './model.ts';
 import type { ActionField } from './model.ts';
 
 type CatalogKey = keyof typeof catalogs;
-type ActionDraft = Partial<Record<ActionField, unknown>>;
+export type ActionDraft = Partial<Record<ActionField, unknown>>;
 type ValidationError = 'required' | 'invalid';
-type ValidationErrors = Partial<Record<ActionField, ValidationError>>;
+export type ValidationErrors = Partial<Record<ActionField, ValidationError>>;
 
 function isOption(catalog: CatalogKey, value: unknown): boolean {
   return catalogs[catalog].some(({ id }) => id === value);
@@ -38,7 +38,7 @@ export function requiresVulnerabilityIndicators(group: unknown, barriers: unknow
     || (Array.isArray(barriers) && barriers.some((value) => isOption('barriers', value)));
 }
 
-function isRequired(field: ActionField, draft: ActionDraft): boolean {
+export function isActionFieldRequired(field: ActionField, draft: ActionDraft): boolean {
   switch (field) {
     case 'vulnerabilityIndicators':
       return requiresVulnerabilityIndicators(draft.vulnerableGroup, draft.barriers);
@@ -79,7 +79,7 @@ export function validateAction(draft: ActionDraft): ValidationErrors {
     }
 
     if (field !== 'barriers' && (value === undefined || value === null || value === '')) {
-      if (isRequired(field, draft)) {
+      if (isActionFieldRequired(field, draft)) {
         errors[field] = 'required';
       }
     } else if (!isValid(field, value)) {

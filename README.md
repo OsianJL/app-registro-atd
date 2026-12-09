@@ -1,6 +1,6 @@
 # Registro de actuaciones ATD
 
-Aplicación web para el registro y análisis de las actuaciones de los Agentes de Transformación Digital. Incluye la navegación base, una ruta de salud y el modelo para validar y exportar actuaciones.
+Aplicación web para el registro y análisis de las actuaciones de los Agentes de Transformación Digital. Incluye un formulario local de demostración, una ruta de salud y el modelo para validar y exportar actuaciones.
 
 ## Requisitos
 
@@ -11,13 +11,23 @@ npm ci
 npm run dev
 ```
 
-Abre `http://127.0.0.1:5173`. Vite compila el frontend y Wrangler ejecuta el Worker y sirve los archivos estáticos desde el mismo origen. El flujo funciona sin una cuenta de Cloudflare. Después de editar el frontend, ejecuta `npm run build` para regenerar los archivos estáticos. Puedes comprobar el backend con:
+Abre `http://127.0.0.1:5173`. Vite compila la demostración en `dist-demo/` y Wrangler sirve sus archivos estáticos y la API desde el mismo origen. El flujo funciona sin una cuenta de Cloudflare. Después de editar el frontend, reinicia `npm run dev` para regenerar la demostración. Puedes comprobar el backend con este comando.
 
 ```sh
 curl -fsS http://127.0.0.1:5173/api/health
 ```
 
 La ruta responde con HTTP 200 y `{"status":"ok"}`. También admite `HEAD`.
+
+## Formulario de demostración
+
+En **Nueva actuación**, el código ATD y la oficina pertenecen a un perfil ficticio de solo lectura. El número de registro queda pendiente y la fecha se propone según el calendario local. Las respuestas categóricas empiezan sin seleccionar. Los buscadores de nacionalidad e idioma admiten mayúsculas y tildes indistintamente.
+
+Introduce solo datos ficticios. El borrador vive en la memoria del formulario y se reinicia al recargar la página. **Guardar actuación** valida los campos y confirma que los datos no se han guardado. **Limpiar formulario** pide confirmación si se introdujeron datos y vuelve a proponer la fecha de hoy. Los valores que dejan de aplicar se borran, como los indicadores al quitar la última condición de vulnerabilidad o el sistema operativo al seleccionar **Ninguno**.
+
+Los minutos admiten coma o punto decimal. El código postal conserva sus ceros iniciales. La validación provisional admite el número de registro pendiente. La validación oficial sigue exigiéndolo.
+
+La compilación habitual en `dist/` deja el formulario pendiente de la habilitación del acceso de agentes. El perfil ficticio se incluye únicamente en el modo local de demostración.
 
 ## Compilación y pruebas
 
@@ -27,7 +37,7 @@ npm test
 npm run preview
 ```
 
-`check` comprueba los tipos del frontend, del Worker y de la configuración de Vite, y genera la compilación. `npm test` comprueba el dominio, la exportación y la migración en SQLite en memoria. `preview` sirve la compilación y el Worker en local en `http://127.0.0.1:4173`. Con ese servidor activo, ejecuta la prueba HTTP desde otra terminal.
+`check` comprueba los tipos del frontend, del Worker y de la configuración de Vite, y genera la compilación habitual. `npm test` comprueba el dominio, el borrador del formulario, la exportación y la migración en SQLite en memoria. `preview` sirve la compilación habitual y el Worker en local en `http://127.0.0.1:4173`. Con ese servidor activo, ejecuta la prueba HTTP desde otra terminal.
 
 ```sh
 npm run test:smoke
@@ -41,14 +51,15 @@ La prueba comprueba las rutas de la interfaz, la entrega de JavaScript y las res
 | --- | --- |
 | `src/` | Interfaz React en TypeScript. Nueva actuación (`/`), Mis registros (`/mis-registros`) y Dashboard (`/dashboard`). |
 | `src/domain/` | Modelo, campos, catálogos, validación y exportación independientes de la interfaz y del almacenamiento. |
+| `src/form/` | Formulario, controles de búsqueda y adaptación del borrador a las reglas de dominio. |
 | `migrations/` | Migraciones SQL compatibles con D1. |
 | `worker/index.ts` | Punto de entrada del Worker y ruta `/api/health`. |
 | `wrangler.jsonc` | Configuración del Worker, prioridad de `/api` y `/api/*`, y fallback de la SPA para la navegación. |
-| `vite.config.ts` | Configura la compilación del frontend en `dist/`, que Wrangler sirve como recursos estáticos. |
+| `vite.config.ts` | Configura las compilaciones habitual (`dist/`) y de demostración (`dist-demo/`). |
 | `scripts/smoke.mjs` | Prueba HTTP local con Node.js. |
-| `scripts/*.test.mjs` | Pruebas de dominio, CSV e integridad relacional. |
+| `scripts/*.test.mjs` | Pruebas del borrador, dominio, CSV e integridad relacional. |
 
-Cloudflare Workers sirve los archivos estáticos compilados desde el mismo origen que la API. Para verificar el empaquetado con Wrangler sin publicar, ejecuta `npm exec -- wrangler deploy --dry-run` después de compilar. El Worker devuelve un 404 JSON para las rutas de API desconocidas. La interfaz incluye estados iniciales para las tres secciones.
+Cloudflare Workers sirve los archivos estáticos compilados desde el mismo origen que la API. Para verificar el empaquetado con Wrangler sin publicar, ejecuta `npm exec -- wrangler deploy --dry-run` después de compilar. El Worker devuelve un 404 JSON para las rutas de API desconocidas. Mis registros y Dashboard conservan sus estados provisionales.
 
 ## Modelo y validación
 
