@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "app-registro-atd",
+  "account_id": "93d5735fb9d064a6af6c11ca435a599a",
   "main": "./worker/index.ts",
   "compatibility_date": "2026-12-07",
   "workers_dev": false,
@@ -10,5 +11,14 @@
     "directory": "./dist",
     "not_found_handling": "single-page-application",
     "run_worker_first": true
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "registro-atd-db",
+      "database_id": "0b01b89c-1afb-4e53-a23e-edd2958fdc67",
+      "jurisdiction": "eu",
+      "migrations_dir": "./migrations"
+    }
+  ]
 }

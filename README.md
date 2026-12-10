@@ -73,7 +73,7 @@ La prueba comprueba las rutas de la interfaz, la entrega de JavaScript y las res
 | `src/form/` | Formulario, controles de búsqueda y adaptación del borrador a las reglas de dominio. |
 | `migrations/` | Migraciones SQL compatibles con D1. |
 | `worker/` | Validación de JWT, permisos, API y acceso preparado a D1. |
-| `wrangler.jsonc` | Worker de producción. Verifica Access antes de servir archivos estáticos o la API. |
+| `wrangler.jsonc` | Worker de producción y binding D1 de Registro ATD. Verifica Access antes de servir archivos estáticos o la API. |
 | `wrangler.local.jsonc` | Entrada de pruebas y D1 emulada en loopback. |
 | `vite.config.ts` | Configura las compilaciones habitual (`dist/`) y de demostración (`dist-demo/`). |
 | `scripts/smoke.mjs` | Prueba HTTP local con Node.js. |
@@ -107,6 +107,32 @@ Para las futuras escrituras, `serializeProcedures` prepara el array JSON de trá
 
 `migrations/0002_agent_profiles.sql` añade el estado de aprobación y el ID de oficina. Conserva el estado de perfiles anteriores y los datos históricos de las actuaciones. Las escrituras de perfil usan consultas preparadas y la unicidad de D1 para resolver altas concurrentes. El Worker toma el correo autenticado del JWT. Las mutaciones requieren JSON y el origen exacto de la aplicación.
 
+## D1 remota de Registro ATD
+
+`wrangler.jsonc` declara el binding `DB` para la base existente `registro-atd-db` de la cuenta independiente **Registro ATD**, en jurisdicción `eu`. Las migraciones provienen de `./migrations`. El desarrollo y las pruebas siguen usando la D1 emulada de `wrangler.local.jsonc` con `--local`.
+
+### Comprobación remota posterior
+
+Cuando el administrador autorice el acceso remoto, utiliza una credencial autorizada de la cuenta Registro ATD. Desde la raíz del proyecto, consulta los metadatos de la base y comprueba la conexión con una consulta sin escrituras. Confirma que el identificador de la base y su jurisdicción coinciden con la configuración antes de aplicar migraciones. Verifica que la cuenta efectiva sea Registro ATD si el entorno ya proporciona `CLOUDFLARE_ACCOUNT_ID`. [Comandos D1](https://developers.cloudflare.com/d1/cli-commands/) · [Jurisdicción de D1](https://developers.cloudflare.com/d1/configuration/data-location/#restrict-database-to-a-jurisdiction)
+
+```sh
+npm exec -- wrangler d1 info DB --config wrangler.jsonc --json
+npm exec -- wrangler d1 execute DB --config wrangler.jsonc --remote --command "SELECT 1 AS ok"
+```
+
+Si los permisos de análisis impiden completar `d1 info`, consulta el identificador y la jurisdicción en el panel de D1 de Registro ATD y ejecuta la consulta de comprobación.
+
+### Aplicación de migraciones remotas
+
+Ejecuta estos comandos solo cuando se autoricen las escrituras en la D1 remota. Wrangler puede inicializar la tabla de seguimiento `d1_migrations` al listar migraciones por primera vez. Revisa las pendientes antes de aplicar. [Migraciones de D1](https://developers.cloudflare.com/d1/reference/migrations/)
+
+```sh
+npm exec -- wrangler d1 migrations list DB --config wrangler.jsonc --remote
+npm exec -- wrangler d1 migrations apply DB --config wrangler.jsonc --remote
+```
+
+Para futuras automatizaciones, utiliza un token de API **propiedad de la cuenta Registro ATD** con los permisos mínimos de D1 para cada operación. Inyéctalo como `CLOUDFLARE_API_TOKEN` desde el gestor de secretos del proyecto. El administrador entrante podrá gestionar y rotar el token desde la cuenta. Mantén las credenciales fuera del repositorio. [Tokens de API de cuenta](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/)
+
 ## Privacidad
 
 Los indicadores de vulnerabilidad y los textos libres pueden contener información sensible. El uso con datos reales requiere autorización y revisión de privacidad. Usa datos sintéticos en desarrollo y pruebas, evita recopilar identificadores de ciudadanos y mantén estos valores fuera de los logs.
@@ -124,7 +150,7 @@ npm exec -- wrangler d1 execute DB --local --config wrangler.local.jsonc \
 
 ## Activación futura de Cloudflare Access
 
-1. En un entorno autorizado del proyecto ATD, configura un Worker y un dominio propios y una D1 del proyecto con binding `DB`. Aplica las migraciones versionadas. El archivo `wrangler.jsonc` de este repositorio parte sin dominio ni binding remoto.
+1. En un entorno autorizado del proyecto ATD, configura un Worker y un dominio propios. Usa la D1 de Registro ATD declarada con el binding `DB` y sigue los pasos de migración remota cuando se autoricen. El dominio se configura durante la activación del Worker.
 2. En **Zero Trust → Integrations → Identity providers**, agrega **One-time PIN**. En **Workers & Pages → Worker → Access**, protege **All traffic** del Worker. En la aplicación Access resultante, selecciona OTP como método de inicio de sesión y define una política **Allow → Include → Emails** con las direcciones autorizadas. Mantén desactivadas las políticas de bypass y de acceso general. [Protección de Workers con Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) · [Configuración de One-time PIN](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/)
 3. Configura `ACCESS_TEAM_DOMAIN` con el hostname `<equipo>.cloudflareaccess.com` y `ACCESS_AUD` con el **Application Audience (AUD) Tag** de esa aplicación. El Worker verifica `Cf-Access-Jwt-Assertion` con las claves del equipo. Comprueba firma RS256, emisor, audiencia, vigencia y tipo de token, y recupera el email del JWT verificado. El botón de cierre de sesión utiliza `/cdn-cgi/access/logout`. [Validación de JWT](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/) · [Cierre de sesión](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/#log-out)
 4. Protege el host completo, incluidos `/api`, los archivos estáticos y las rutas de navegación. Revisa aplicaciones Access por hostname o ruta más específica, ya que tienen precedencia sobre la política del Worker. Mantén `workers_dev: false`, `preview_urls: false` y los builds y dominios de preview desactivados, incluidos alias y URLs de despliegues individuales. Audita todos los dominios, subdominios y rutas del Worker. Verifica desde una sesión anónima que todos los accesos alternativos estén cerrados. [Jerarquía de Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#understand-access-hierarchy) · [Version URLs](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/) · [Previews](https://developers.cloudflare.com/workers/previews/custom-domains/)
