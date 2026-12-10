@@ -1,3 +1,4 @@
+import type { AgentStatus, OfficeId } from './agents.ts';
 import type { OptionId, catalogs } from './catalogs.ts';
 
 export interface Agent {
@@ -5,9 +6,10 @@ export interface Agent {
   email: string;
   emailVerifiedAt: string;
   atdCode: string;
+  officeId: OfficeId | null;
   employmentOffice: string;
   role: 'agent' | 'admin';
-  active: boolean;
+  status: AgentStatus;
   createdAt: string;
 }
 

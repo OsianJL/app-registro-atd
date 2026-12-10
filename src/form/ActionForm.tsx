@@ -459,7 +459,11 @@ export function ActionForm({ profile }: { profile: Profile }) {
     <form className="action-form" aria-label="Registro de una actuación" autoComplete="off" noValidate onSubmit={submit}>
       <p className="form-mode">
         <strong>Modo de prueba</strong>
-        <span>El perfil del agente es ficticio. No introduzcas datos reales de ciudadanos.</span>
+        <span>
+          {import.meta.env.MODE === 'demostracion'
+            ? 'El perfil del agente es ficticio. No introduzcas datos reales de ciudadanos.'
+            : 'El registro de actuaciones todavía no guarda datos. No introduzcas datos reales de ciudadanos.'}
+        </span>
       </p>
       <p className="form-required-note">Los campos con <span className="form-required">*</span> son obligatorios.</p>
 
