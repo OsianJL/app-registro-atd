@@ -1,37 +1,29 @@
 # Registro de actuaciones ATD
 
-Aplicación web para el registro y análisis de las actuaciones de los Agentes de Transformación Digital. Incluye el flujo de perfiles y permisos, un formulario de demostración y el modelo para validar y exportar actuaciones.
+Demostración pública de portfolio sobre el registro de actuaciones de los Agentes de Transformación Digital. Usa solo datos ficticios.
 
-## Requisitos
+## Inicio local
 
-Usa Node.js 24 LTS (la versión recomendada figura en `.nvmrc`) y npm. Desde la raíz del repositorio:
+Usa Node.js 24 LTS (la versión recomendada figura en `.nvmrc`). Desde la raíz del repositorio:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Abre `http://127.0.0.1:5173`. Vite compila la demostración en `dist-demo/` y Wrangler sirve sus archivos estáticos y la API desde el mismo origen. El flujo funciona sin una cuenta de Cloudflare. Después de editar el frontend, reinicia `npm run dev` para regenerar la demostración. Puedes comprobar el backend con este comando.
+Abre `http://127.0.0.1:5173`. Vite compila la interfaz en `dist/` y Wrangler la sirve en modo local. Elige **Acceder como ATD** o **Acceder como administrador**. La demostración no requiere correo, contraseña, códigos ni servicios de autenticación.
 
-```sh
-curl -fsS http://127.0.0.1:5173/api/health
-```
+- **ATD** puede abrir **Nueva actuación** y **Mis registros**.
+- **Administrador** puede abrir también **Dashboard** y **Gestión de perfiles**, donde puede corregir y cambiar el estado de perfiles ficticios.
+- **Cambiar de perfil**, en la barra lateral, vuelve al selector. El perfil, los borradores y los cambios de muestra viven en memoria y se descartan al cambiar de perfil o recargar.
 
-La ruta responde con HTTP 200 y `{"status":"ok"}`. También admite `HEAD`. El Worker de producción exige una sesión de Access para esta ruta y puede responder sin D1.
+## Alcance e aislamiento
 
-## Formulario de demostración
+El formulario valida las actuaciones sin guardarlas. **Mis registros** y **Dashboard** son vistas provisionales. La exportación se conserva en el dominio para pruebas de compatibilidad con las 24 columnas y todavía no está disponible en la interfaz.
 
-En la demostración de **Nueva actuación**, el código ATD y la oficina pertenecen a un perfil ficticio de solo lectura. El flujo autenticado los toma del perfil activo. El número de registro queda pendiente y la fecha se propone según el calendario local. Las respuestas categóricas empiezan sin seleccionar. Los buscadores de nacionalidad e idioma admiten mayúsculas y tildes indistintamente.
+`src/demo/profiles.ts` crea una copia independiente de los perfiles ficticios para cada visita. La interfaz de demostración utiliza esa copia en memoria y no llama a la API de perfiles ni a D1. Esta separación permite añadir más datos de muestra aislados en el futuro. La única preferencia que se guarda en `localStorage` es el tema (`atd-theme`).
 
-Introduce solo datos ficticios. El borrador vive en la memoria del formulario y se reinicia al recargar la página. **Guardar actuación** valida los campos y confirma que los datos no se han guardado. **Limpiar formulario** pide confirmación si se introdujeron datos y vuelve a proponer la fecha de hoy. Los valores que dejan de aplicar se borran, como los indicadores al quitar la última condición de vulnerabilidad o el sistema operativo al seleccionar **Ninguno**.
-
-El selector de tema está disponible en la navegación de escritorio y móvil. La aplicación sigue la preferencia del sistema hasta que se elige un tema. La elección se guarda como `atd-theme` en `localStorage`.
-
-Los minutos admiten coma o punto decimal. El sufijo «min.» solo se muestra junto al control. Los campos con límite muestran su contador, y el código postal conserva sus ceros iniciales. Cuando se elige **Ninguno** como dispositivo, el sistema operativo aparece deshabilitado y se normaliza a `null`. La validación provisional admite el número de registro pendiente. La validación oficial sigue exigiéndolo.
-
-En **Trámite/s realizado/s**, agrega cada texto con **Validar** o Enter. La lista conserva el orden de entrada y permite quitar trámites individualmente. Antes de validar la actuación, incorpora o borra cualquier texto pendiente. El campo sigue siendo opcional.
-
-El perfil ficticio del formulario se incluye únicamente en `dist-demo/`. La compilación habitual en `dist/` consulta la sesión y exige un perfil activo para mostrar el formulario.
+El Worker sirve el HTML y los recursos estáticos públicamente. Las rutas `/api` y `/api/*`, incluida `/api/health`, siguen usando el control de acceso anterior. El Worker comprueba la identidad antes de acceder a D1 y exige el rol administrativo para gestionar perfiles reales. Una elección en la demostración no concede ningún permiso de backend. Una solicitud anónima a esa API recibe HTTP 401.
 
 ## Confirmaciones, notificaciones y avisos
 
@@ -51,17 +43,16 @@ El diálogo usa `showModal()` para aislar el foco. Empieza en **Cancelar**, admi
 npm run check
 npm test
 npm run test:profiles
-npm run db:migrate:local
 npm run preview
 ```
 
-`check` comprueba los tipos y genera la compilación habitual. `npm test` comprueba los JWT de Access con claves de prueba, los catálogos, el dominio y el borrador, la exportación, SQLite y ambos temas. `test:profiles` arranca un Worker y una D1 local aislada para probar altas, concurrencia y permisos. `preview` sirve la compilación habitual con el Worker local en `http://127.0.0.1:4173`, donde puedes completar perfiles ficticios. Con ese servidor activo, ejecuta la prueba HTTP desde otra terminal.
+`npm run check` comprueba los tipos y compila la aplicación. `npm test` comprueba los perfiles ficticios, JWT, catálogos, borradores, exportación, SQLite y ambos temas. `npm run test:profiles` arranca Workers locales aislados para probar las rutas privadas y su separación del HTML público. Con `npm run preview` activo en `http://127.0.0.1:4173`, las pruebas HTTP se ejecutan desde otra terminal.
 
 ```sh
 npm run test:smoke
 ```
 
-La prueba comprueba las rutas de la interfaz, la entrega de JavaScript y las respuestas de la API. Para probar el servidor de desarrollo, ejecuta `npm run test:smoke -- http://127.0.0.1:5173`.
+La prueba comprueba la navegación directa, los recursos estáticos y el rechazo de solicitudes anónimas a la API. Para usar el servidor de desarrollo, ejecuta `npm run test:smoke -- http://127.0.0.1:5173`.
 
 ## Estructura
 
@@ -69,23 +60,23 @@ La prueba comprueba las rutas de la interfaz, la entrega de JavaScript y las res
 | --- | --- |
 | `src/` | Interfaz React en TypeScript. Nueva actuación (`/`), Mis registros (`/mis-registros`) y Dashboard (`/dashboard`). |
 | `src/domain/` | Modelo, campos, catálogos, validación y exportación independientes de la interfaz y del almacenamiento. |
-| `src/auth/` | Sesión, alta y gestión de perfiles. |
+| `src/demo/` | Conjuntos ficticios en memoria y gestión simulada de perfiles. |
 | `src/form/` | Formulario, controles de búsqueda y adaptación del borrador a las reglas de dominio. |
 | `migrations/` | Migraciones SQL compatibles con D1. |
 | `worker/` | Validación de JWT, permisos, API y acceso preparado a D1. |
-| `wrangler.jsonc` | Worker de producción y binding D1 de Registro ATD. Verifica Access antes de servir archivos estáticos o la API. |
+| `wrangler.jsonc` | Worker de producción y binding D1 de Registro ATD. Sirve recursos públicos y verifica Access antes de procesar la API privada. |
 | `wrangler.local.jsonc` | Entrada de pruebas y D1 emulada en loopback. |
-| `vite.config.ts` | Configura las compilaciones habitual (`dist/`) y de demostración (`dist-demo/`). |
+| `vite.config.ts` | Configura la compilación en `dist/`. |
 | `scripts/smoke.mjs` | Prueba HTTP local con Node.js. |
 | `scripts/*.test.mjs` | Pruebas de JWT, perfiles, borrador, dominio, CSV, SQLite y tema. Incluye una comprobación de que la interfaz no invoca las ventanas nativas de alerta, confirmación ni solicitud de texto. |
 
-Cloudflare Workers sirve los archivos estáticos compilados desde el mismo origen que la API. Para verificar el empaquetado con Wrangler sin publicar, ejecuta `npm exec -- wrangler deploy --dry-run` después de compilar. El Worker devuelve un 404 JSON para las rutas de API desconocidas. Mis registros y Dashboard conservan sus estados provisionales.
+Cloudflare Workers sirve los archivos estáticos compilados desde el mismo origen que la API. Para verificar el empaquetado con Wrangler sin publicar, ejecuta `npm exec -- wrangler deploy --dry-run` después de compilar. La API devuelve un 404 JSON para rutas desconocidas tras autenticar la solicitud.
 
 ## Modelo y validación
 
 - Cada actuación tiene un ID técnico global y una referencia al ID interno del agente. `snapshotAgent` toma del perfil el código ATD y la oficina que se conservarán en el registro histórico.
 - Se propone una secuencia por agente que empieza en `REG-0001`. El número se guarda separado del ID técnico y es único para cada agente. Su asignación persistente se definirá en la fase de almacenamiento.
-- El perfil guarda el correo verificado, un código ATD único, el identificador y nombre de la oficina, el rol, el estado pendiente, activo o inactivo, y las fechas de alta y verificación. `src/domain/agents.ts` centraliza los 61 códigos y las 30 oficinas autorizadas. La exportación utiliza el nombre histórico de la oficina.
+- El modelo privado de perfil guarda el correo verificado, un código ATD único, el identificador y nombre de la oficina, el rol, el estado pendiente, activo o inactivo, y las fechas de alta y verificación. `src/domain/agents.ts` centraliza los 61 códigos y las 30 oficinas autorizadas. La exportación utiliza el nombre histórico de la oficina.
 - `actionFields` define los campos y su orden oficial. `getLocalActionDate` permite proponer la fecha de calendario local en formato `AAAA-MM-DD`, editable. Las respuestas categóricas se dejan inicialmente sin seleccionar. Nacionalidad e idioma están marcados para búsqueda y `Elegir` es un texto de ayuda.
 - `validateAction` valida un borrador y devuelve los campos con errores. Los indicadores son obligatorios cuando hay un colectivo distinto de `No` o alguna barrera. El sistema operativo es obligatorio cuando se usa un dispositivo. La macro deja opcionales Trámite/s realizado/s y Resultado de la atención.
 - El código postal es texto. Los minutos se representan como un número finito, admitiendo decimales y sin límites de negocio. El modelo `Action` usa arrays para las barreras y los trámites, y `null` para los demás textos y la selección opcional sin valor.
@@ -109,7 +100,7 @@ Para las futuras escrituras, `serializeProcedures` prepara el array JSON de trá
 
 ## D1 remota de Registro ATD
 
-`wrangler.jsonc` declara el binding `DB` para la base existente `registro-atd-db` de la cuenta independiente **Registro ATD**, en jurisdicción `eu`. Las migraciones provienen de `./migrations`. El desarrollo y las pruebas siguen usando la D1 emulada de `wrangler.local.jsonc` con `--local`.
+`wrangler.jsonc` declara el binding `DB` para la base existente `registro-atd-db` de la cuenta independiente **Registro ATD**, en jurisdicción `eu`. Las migraciones provienen de `./migrations`. El desarrollo arranca con `--local`. Las pruebas de perfiles privados usan la D1 emulada de `wrangler.local.jsonc`.
 
 ### Comprobación remota posterior
 
@@ -137,30 +128,8 @@ Para futuras automatizaciones, utiliza un token de API **propiedad de la cuenta 
 
 Los indicadores de vulnerabilidad y los textos libres pueden contener información sensible. El uso con datos reales requiere autorización y revisión de privacidad. Usa datos sintéticos en desarrollo y pruebas, evita recopilar identificadores de ciudadanos y mantén estos valores fuera de los logs.
 
-## Perfiles de prueba en local
+## Pruebas del flujo privado anterior
 
-`wrangler.local.jsonc` tiene una entrada de Worker separada (`local/worker.ts`) y una D1 emulada. El servidor de prueba escucha solo en loopback. Usa `agente@example.test` por defecto. Los clientes HTTP de prueba pueden elegir los actores sintéticos `agent`, `admin`, `other` y `concurrent` con `X-ATD-Local-Actor`. El Worker habitual no interpreta esa cabecera ni incluye el módulo de identidades locales.
+`wrangler.local.jsonc` y `local/worker.ts` quedan para las comprobaciones aisladas de la API anterior. Usan una D1 emulada y actores sintéticos solo en loopback. `npm run test:profiles` aplica las migraciones a una base temporal. La entrada pública del Worker desconoce estos actores y valida los JWT antes de consultar la D1 real.
 
-Tras el alta ficticia de `agente@example.test`, puedes probar las funciones de administrador en esa D1 local. Ejecuta el siguiente comando desde el repositorio y vuelve a cargar la página.
-
-```sh
-npm exec -- wrangler d1 execute DB --local --config wrangler.local.jsonc \
-  --command "UPDATE agents SET role='admin', approved=1, active=1 WHERE email='agente@example.test' AND role='agent' AND approved=0"
-```
-
-## Activación futura de Cloudflare Access
-
-1. En un entorno autorizado del proyecto ATD, configura un Worker y un dominio propios. Usa la D1 de Registro ATD declarada con el binding `DB` y sigue los pasos de migración remota cuando se autoricen. El dominio se configura durante la activación del Worker.
-2. En **Zero Trust → Integrations → Identity providers**, agrega **One-time PIN**. En **Workers & Pages → Worker → Access**, protege **All traffic** del Worker. En la aplicación Access resultante, selecciona OTP como método de inicio de sesión y define una política **Allow → Include → Emails** con las direcciones autorizadas. Mantén desactivadas las políticas de bypass y de acceso general. [Protección de Workers con Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) · [Configuración de One-time PIN](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/)
-3. Configura `ACCESS_TEAM_DOMAIN` con el hostname `<equipo>.cloudflareaccess.com` y `ACCESS_AUD` con el **Application Audience (AUD) Tag** de esa aplicación. El Worker verifica `Cf-Access-Jwt-Assertion` con las claves del equipo. Comprueba firma RS256, emisor, audiencia, vigencia y tipo de token, y recupera el email del JWT verificado. El botón de cierre de sesión utiliza `/cdn-cgi/access/logout`. [Validación de JWT](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/) · [Cierre de sesión](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/#log-out)
-4. Protege el host completo, incluidos `/api`, los archivos estáticos y las rutas de navegación. Revisa aplicaciones Access por hostname o ruta más específica, ya que tienen precedencia sobre la política del Worker. Mantén `workers_dev: false`, `preview_urls: false` y los builds y dominios de preview desactivados, incluidos alias y URLs de despliegues individuales. Audita todos los dominios, subdominios y rutas del Worker. Verifica desde una sesión anónima que todos los accesos alternativos estén cerrados. [Jerarquía de Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#understand-access-hierarchy) · [Version URLs](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/) · [Previews](https://developers.cloudflare.com/workers/previews/custom-domains/)
-5. Para el primer administrador, verifica con el propietario cuál de los emails autorizados debe administrarlo. Esa persona inicia sesión por OTP y completa su perfil. El propietario revisa el alta pendiente y, desde una consola D1 de confianza, ejecuta la actualización siguiente sustituyendo el marcador por el email verificado que figura en ese perfil. Comprueba que se actualiza **una sola fila**. La aplicación no ofrece cambios de rol. Mantén este procedimiento reservado a propietarios con acceso a D1.
-
-```sql
-UPDATE agents
-SET role = 'admin', approved = 1, active = 1
-WHERE email = '<email-verificado>' AND role = 'agent' AND approved = 0
-RETURNING id, role, approved, active;
-```
-
-Cloudflare Zero Trust Free admite hasta **50 usuarios por cuenta**. La identidad ocupa un asiento cuando se autentica, incluso si su perfil ATD está pendiente. Los 61 códigos del catálogo son independientes del cupo de Access. [Límite del plan gratuito](https://github.com/cloudflare/cloudflare-docs/blob/9849621b82009740ec8458ee720b6e94f949b787/src/content/changelog/billing/2026-11-25-activate-pay-as-you-go-cli-mcp.mdx#L17) · [Gestión de asientos](https://developers.cloudflare.com/cloudflare-one/team-and-resources/users/seat-management/)
+La interfaz anterior de registro y acceso permanece en el historial de Git. La demostración pública no requiere configurar Zero Trust. La futura publicación debe mantener la comprobación de autenticación y permisos en la API privada.

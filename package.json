@@ -7,12 +7,12 @@
     "node": "^22.12.0 || ^24.0.0"
   },
   "scripts": {
-    "dev": "vite build --mode demostracion && wrangler dev --config wrangler.local.jsonc --local --ip 127.0.0.1 --port 5173 --assets ./dist-demo",
+    "dev": "npm run build && wrangler dev --config wrangler.jsonc --local --ip 127.0.0.1 --port 5173",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.vite.json",
     "build": "vite build",
     "check": "npm run typecheck && npm run build",
-    "preview": "wrangler dev --config wrangler.local.jsonc --local --ip 127.0.0.1 --port 4173",
-    "test": "node --experimental-strip-types --experimental-sqlite --test scripts/access.test.mjs scripts/agents.test.mjs scripts/domain.test.mjs scripts/form-draft.test.mjs scripts/schema.test.mjs scripts/theme.test.mjs scripts/contrast.test.mjs scripts/ui.test.mjs",
+    "preview": "wrangler dev --config wrangler.jsonc --local --ip 127.0.0.1 --port 4173",
+    "test": "node --experimental-strip-types --experimental-sqlite --test scripts/access.test.mjs scripts/agents.test.mjs scripts/domain.test.mjs scripts/form-draft.test.mjs scripts/schema.test.mjs scripts/theme.test.mjs scripts/contrast.test.mjs scripts/ui.test.mjs scripts/demo.test.mjs",
     "test:smoke": "node scripts/smoke.mjs",
     "test:profiles": "node --test scripts/profiles.test.mjs",
     "db:migrate:local": "wrangler d1 migrations apply DB --config wrangler.local.jsonc --local"

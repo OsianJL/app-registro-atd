@@ -16,7 +16,6 @@ type ProfileFieldsProps = {
   id: string;
   atdCode: string;
   officeId: string;
-  disabled: boolean;
   onAtdCodeChange: (value: string) => void;
   onOfficeIdChange: (value: string) => void;
   invalidCode?: boolean;
@@ -25,12 +24,12 @@ type ProfileFieldsProps = {
 };
 
 export function ProfileFields({
-  id, atdCode, officeId, disabled, onAtdCodeChange, onOfficeIdChange, invalidCode, invalidOffice, describedBy,
+  id, atdCode, officeId, onAtdCodeChange, onOfficeIdChange, invalidCode, invalidOffice, describedBy,
 }: ProfileFieldsProps) {
   const officeLabelId = `${id}-office-label`;
 
   return (
-    <fieldset className="account-fields" disabled={disabled}>
+    <fieldset className="account-fields">
       <div className="form-field">
         <label className="form-label" htmlFor={`${id}-code`}>Código de ATD</label>
         <select
@@ -62,10 +61,10 @@ export function ProfileFields({
     </fieldset>
   );
 }
-export function ProfileConfirmationContext({ email, atdCode, office }: { email: string; atdCode: string; office: string }) {
+export function ProfileConfirmationContext({ name, atdCode, office }: { name: string; atdCode: string; office: string }) {
   return (
     <dl>
-      <div><dt>Correo electrónico</dt><dd>{email}</dd></div>
+      <div><dt>Perfil ficticio</dt><dd>{name}</dd></div>
       <div><dt>Código de ATD</dt><dd>{atdCode}</dd></div>
       <div><dt>Oficina de Empleo</dt><dd>{office}</dd></div>
     </dl>

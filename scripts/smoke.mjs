@@ -3,7 +3,8 @@ import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { test } from 'node:test';
 
-const origin = new URL(process.argv[2] ?? 'http://127.0.0.1:4173');
+const legacyLocal = process.argv.includes('--legacy-local');
+const origin = new URL(process.argv.slice(2).find((arg) => arg !== '--legacy-local') ?? 'http://127.0.0.1:4173');
 
 function request(path, { method = 'GET', navigation = false } = {}) {
   const url = new URL(path, origin);
@@ -58,35 +59,49 @@ test('La aplicación sirve el HTML y el módulo de entrada', async () => {
   assert.ok(asset.body.trim());
 });
 
-for (const path of ['/mis-registros', '/dashboard']) {
+for (const path of ['/mis-registros', '/dashboard', '/administracion']) {
   test(`La navegación directa a ${path} carga la aplicación`, async () => {
     await navigate(path);
   });
 }
 
-test('GET /api/health devuelve el estado del Worker', async () => {
-  const response = await request('/api/health');
-  assertJson(response, 200);
-  assert.deepEqual(JSON.parse(response.body), { status: 'ok' });
-});
-
-test('HEAD /api/health devuelve el estado HTTP sin cuerpo', async () => {
-  const response = await request('/api/health', { method: 'HEAD' });
-  assertJson(response, 200);
-  assert.equal(response.body, '');
-});
-
-test('POST /api/health indica los métodos permitidos', async () => {
-  const response = await request('/api/health', { method: 'POST' });
-  assertJson(response, 405);
-  const methods = (response.headers.allow ?? '').split(',').map((method) => method.trim());
-  assert.deepEqual(methods.sort(), ['GET', 'HEAD']);
-});
-
-for (const path of ['/api', '/api/missing']) {
-  test(`GET ${path} devuelve un 404 JSON`, async () => {
-    const response = await request(path, { navigation: true });
-    assertJson(response, 404);
-    JSON.parse(response.body);
+if (legacyLocal) {
+  test('GET /api/health devuelve el estado del Worker', async () => {
+    const response = await request('/api/health');
+    assertJson(response, 200);
+    assert.deepEqual(JSON.parse(response.body), { status: 'ok' });
   });
+
+  test('HEAD /api/health devuelve el estado HTTP sin cuerpo', async () => {
+    const response = await request('/api/health', { method: 'HEAD' });
+    assertJson(response, 200);
+    assert.equal(response.body, '');
+  });
+
+  test('POST /api/health indica los métodos permitidos', async () => {
+    const response = await request('/api/health', { method: 'POST' });
+    assertJson(response, 405);
+    const methods = (response.headers.allow ?? '').split(',').map((method) => method.trim());
+    assert.deepEqual(methods.sort(), ['GET', 'HEAD']);
+  });
+
+  for (const path of ['/api', '/api/missing']) {
+    test(`GET ${path} devuelve un 404 JSON`, async () => {
+      const response = await request(path, { navigation: true });
+      assertJson(response, 404);
+      JSON.parse(response.body);
+    });
+  }
+} else {
+  for (const [method, path] of [
+    ['GET', '/api/health'], ['HEAD', '/api/health'], ['GET', '/api/session'],
+    ['POST', '/api/profile'], ['GET', '/api/admin/agents'], ['PATCH', '/api/admin/agents/demo'],
+  ]) {
+    test(`La API exige autenticación en ${method} ${path}`, async () => {
+      const response = await request(path, { method, navigation: true });
+      assertJson(response, 401);
+      if (method === 'HEAD') assert.equal(response.body, '');
+      else assert.equal(typeof JSON.parse(response.body).error, 'string');
+    });
+  }
 }
