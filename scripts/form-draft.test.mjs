@@ -47,6 +47,7 @@ test('el borrador toma el perfil y la fecha local sin preseleccionar respuestas'
   assert.equal(updateFormDraft(draft, 'date', '2026-02-04').date, '2026-02-04');
   assert.equal(draft.actionNumber, '');
   assert.deepEqual(draft.barriers, []);
+  assert.deepEqual(draft.procedures, []);
   for (const [field, { kind }] of Object.entries(actionFields)) {
     if (kind === 'single') {
       assert.equal(draft[field], '', field);
@@ -73,7 +74,7 @@ test('la validación provisional admite el número pendiente y mantiene las regl
 test('la normalización conserva el código postal y representa vacíos opcionales y barreras', () => {
   const normalized = normalizeFormDraft(completeDraft());
   assert.equal(normalized.postalCode, '00041');
-  assert.equal(normalized.procedures, null);
+  assert.deepEqual(normalized.procedures, []);
   assert.equal(normalized.outcome, null);
   assert.equal(normalized.vulnerabilityIndicators, null);
   assert.equal(normalized.operatingSystem, null);
@@ -92,6 +93,22 @@ test('los minutos admiten coma o punto decimal, conservan cero y rechazan texto 
     assert.equal(validateFormDraft(updateFormDraft(draft, 'minutesSpent', input)).minutesSpent, 'invalid', input);
   }
   assert.equal(validateFormDraft(updateFormDraft(draft, 'minutesSpent', '')).minutesSpent, 'required');
+});
+
+test('el borrador conserva los trámites validados en orden, sin truncarlos', () => {
+  const draft = completeDraft();
+  const procedures = ['Primer trámite de prueba', 'Segundo trámite de prueba'];
+  const withProcedures = updateFormDraft(draft, 'procedures', procedures);
+
+  assert.deepEqual(draft.procedures, []);
+  assert.deepEqual(normalizeFormDraft(withProcedures).procedures, procedures);
+  assert.deepEqual(validateFormDraft(withProcedures), {});
+  const maxLength = actionFields.procedures.maxLength;
+  const oversized = 'a'.repeat(maxLength + 1);
+  const invalid = updateFormDraft(draft, 'procedures', [oversized]);
+  assert.deepEqual(normalizeFormDraft(invalid).procedures, [oversized]);
+  assert.equal(validateFormDraft(invalid).procedures, 'tooLong');
+  assert.deepEqual(normalizeFormDraft(updateFormDraft(withProcedures, 'procedures', [])).procedures, []);
 });
 
 test('los indicadores se mantienen mientras se apliquen y se limpian al quitar la última condición', () => {

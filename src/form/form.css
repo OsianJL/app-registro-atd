@@ -1,6 +1,4 @@
 .action-form {
-  --form-border: #7f92ab;
-  --form-error: #9c2427;
   display: grid;
   gap: 1.125rem;
   container-type: inline-size;
@@ -12,11 +10,11 @@
   gap: 0.25rem 0.75rem;
   margin: 0;
   padding: 0.85rem 1rem;
-  border: 1px solid #c9dbef;
-  border-inline-start: 4px solid #28609a;
+  border: 1px solid var(--selected-border);
+  border-inline-start-width: 4px;
   border-radius: 0.625rem;
-  color: #1b497b;
-  background: #eaf3ff;
+  color: var(--selected-text);
+  background: var(--selected);
   font-size: 0.9375rem;
   line-height: 1.5;
 }
@@ -28,15 +26,15 @@
 }
 
 .form-required {
-  color: var(--form-error);
+  color: var(--error);
 }
 
 .form-section {
   padding: clamp(1rem, 3vw, 1.625rem);
-  border: 1px solid #dce5f0;
+  border: 1px solid var(--border);
   border-radius: 0.875rem;
-  background: #fff;
-  box-shadow: 0 0.125rem 0.625rem rgb(20 37 59 / 4%);
+  background: var(--surface);
+  box-shadow: 0 0.125rem 0.625rem var(--shadow);
 }
 
 .form-section-heading {
@@ -45,13 +43,13 @@
   gap: 0.625rem;
   margin: 0 0 1.125rem;
   padding-bottom: 0.75rem;
-  border-bottom: 1px solid #e6edf6;
+  border-bottom: 1px solid var(--border);
   font-size: 1.125rem;
   line-height: 1.35;
 }
 
 .form-section-number {
-  color: #28609a;
+  color: var(--selected-text);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
@@ -98,19 +96,34 @@
   min-inline-size: 0;
   min-height: 2.75rem;
   padding: 0.55rem 0.625rem;
-  border: 1px solid var(--form-border);
+  border: 1px solid var(--control-border);
   border-radius: 0.5rem;
   color: inherit;
-  background: #fff;
+  background: var(--input);
   font: inherit;
   font-size: 1rem;
 }
 
-.form-input:read-only:not(select),
-.form-input:disabled {
+.form-input::placeholder {
   color: var(--muted);
-  background: #f5f7fb;
   opacity: 1;
+}
+
+.form-input:hover:where(:not(:disabled, [readonly])) {
+  border-color: var(--selected-border);
+  background: var(--hover);
+}
+
+.form-input[readonly],
+.form-input:disabled {
+  border-style: dashed;
+  color: var(--disabled-text);
+  background: var(--disabled);
+  opacity: 1;
+}
+
+.form-input:disabled {
+  cursor: not-allowed;
 }
 
 textarea.form-input {
@@ -118,14 +131,82 @@ textarea.form-input {
 }
 
 .form-input[aria-invalid='true'] {
-  border-color: var(--form-error);
+  border-color: var(--error);
 }
 
 .form-error {
   margin: 0.35rem 0 0;
-  color: var(--form-error);
+  color: var(--error);
   font-size: 0.875rem;
   line-height: 1.4;
+}
+
+.form-input-unit {
+  position: relative;
+}
+
+.form-input-unit .form-input {
+  padding-inline-end: 3.25rem;
+}
+
+.form-input-unit-label {
+  position: absolute;
+  inset: 50% 0.75rem auto auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.form-counter,
+.procedure-help,
+.procedure-count {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.form-counter {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.procedure-help {
+  margin-block: 0 0.5rem;
+}
+
+.procedure-count {
+  margin-top: 0.75rem;
+  font-weight: 650;
+}
+
+.procedure-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+}
+
+.procedure-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding-inline-start: 1.75rem;
+}
+
+.procedure-item {
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0.5rem;
+  background: var(--input);
+}
+
+.procedure-text {
+  overflow-wrap: anywhere;
+}
+
+.procedure-item .form-button--remove {
+  margin-inline-start: 0.75rem;
 }
 
 .form-choices {
@@ -145,7 +226,7 @@ textarea.form-input {
   gap: 0.45rem;
   min-height: 2.75rem;
   padding: 0.55rem 0.7rem;
-  border: 1px solid var(--form-border);
+  border: 1px solid var(--control-border);
   border-radius: 0.5rem;
   cursor: pointer;
   font-size: 0.875rem;
@@ -153,12 +234,22 @@ textarea.form-input {
 }
 
 .form-choice:hover {
-  background: #f5f9fe;
+  background: var(--hover);
 }
 
 .form-choice:has(input:checked) {
-  border-color: #7a9ac0;
-  background: #eaf3ff;
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  background: var(--selected);
+}
+
+.form-choice:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+fieldset[aria-invalid='true'] .form-choice {
+  border-color: var(--error);
 }
 
 .form-choice input {
@@ -166,7 +257,11 @@ textarea.form-input {
   width: 1rem;
   height: 1rem;
   margin: 0;
-  accent-color: #185dab;
+  accent-color: var(--primary);
+}
+
+.form-choice input:focus-visible {
+  outline: none;
 }
 
 .searchable-select {
@@ -194,10 +289,10 @@ textarea.form-input {
   z-index: 2;
   inset: calc(100% + 0.25rem) 0 auto;
   overflow: hidden;
-  border: 1px solid #aebfd3;
+  border: 1px solid var(--control-border);
   border-radius: 0.5rem;
-  background: #fff;
-  box-shadow: 0 0.375rem 1.25rem rgb(20 37 59 / 13%);
+  background: var(--surface);
+  box-shadow: 0 0.375rem 1.25rem var(--shadow-raised);
 }
 
 .searchable-options {
@@ -216,19 +311,37 @@ textarea.form-input {
 }
 
 .searchable-option {
+  position: relative;
   min-height: 2.5rem;
+  padding-inline-end: 2rem;
   border-radius: 0.25rem;
   cursor: pointer;
 }
 
 .searchable-option[aria-selected='true'] {
+  color: var(--selected-text);
+  background: var(--selected);
   font-weight: 700;
 }
 
-.searchable-option[data-active],
+.searchable-option[aria-selected='true']::after {
+  position: absolute;
+  inset: 0.7rem 0.75rem auto auto;
+  width: 0.4rem;
+  height: 0.7rem;
+  border: solid var(--selected-border);
+  border-width: 0 2px 2px 0;
+  content: '';
+  transform: rotate(45deg);
+}
+
 .searchable-option:hover {
-  color: #173a64;
-  background: #eaf3ff;
+  background: var(--hover);
+}
+
+.searchable-option[data-active] {
+  outline: 2px solid var(--selected-border);
+  outline-offset: -2px;
 }
 
 .searchable-empty {
@@ -243,10 +356,10 @@ textarea.form-input {
 
 .form-status--visible {
   padding: 0.75rem 1rem;
-  border: 1px solid #bad5c7;
+  border: 1px solid var(--success);
   border-radius: 0.625rem;
-  color: #23523f;
-  background: #edf7f1;
+  color: var(--success);
+  background: var(--success-surface);
   font-size: 0.9375rem;
   line-height: 1.5;
 }
@@ -265,10 +378,10 @@ textarea.form-input {
 .form-button {
   min-height: 2.75rem;
   padding: 0.6rem 1rem;
-  border: 1px solid #aebfd3;
+  border: 1px solid var(--control-border);
   border-radius: 0.5rem;
-  color: #173a64;
-  background: #fff;
+  color: var(--selected-text);
+  background: var(--surface);
   font: inherit;
   font-size: 0.9375rem;
   font-weight: 650;
@@ -276,17 +389,34 @@ textarea.form-input {
 }
 
 .form-button:hover {
-  background: #edf4fc;
+  background: var(--hover);
 }
 
 .form-button--primary {
-  border-color: #1b497b;
-  color: #fff;
-  background: #1b497b;
+  border-color: var(--primary);
+  color: var(--on-primary);
+  background: var(--primary);
 }
 
 .form-button--primary:hover {
-  background: #14365d;
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
+}
+
+.form-button:disabled {
+  border: 1px dashed var(--control-border);
+  color: var(--disabled-text);
+  background: var(--disabled);
+  cursor: not-allowed;
+}
+
+.form-button--remove {
+  color: var(--error);
+}
+
+.form-button--remove:hover {
+  border-color: var(--error);
+  background: var(--error-surface);
 }
 
 @container (max-width: 38rem) {

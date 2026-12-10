@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { serializeProcedures } from '../src/domain/model.ts';
 
 const migration = readFileSync(new URL('../migrations/0001_initial.sql', import.meta.url), 'utf8');
 
@@ -31,12 +32,12 @@ function insertAction(database, overrides = {}) {
       id, agent_id, atd_code, employment_office, action_number, date, age_group, sex,
       postal_code, nationality, primary_language, vulnerable_group, assistance,
       office_staff_help, minutes_spent, primary_device, identification_mechanism,
-      alternative_channel, recurring_user, digital_barrier_reason, memo
+      alternative_channel, recurring_user, digital_barrier_reason, memo, procedures
     ) VALUES (
       $id, $agentId, $code, 'Oficina de prueba', $actionNumber, '2026-01-02', '18-29', 'no-indica',
       '00017', 'espanola', 'espanol', 'no', 'ninguna',
       'no', $minutes, 'ninguno', 'clave',
-      'Ejemplo de canal', 'no', 'Motivo de prueba', 'Texto sintético'
+      'Ejemplo de canal', 'no', 'Motivo de prueba', 'Texto sintético', $procedures
     )
   `).run({
     id: 'action-test-1',
@@ -44,6 +45,7 @@ function insertAction(database, overrides = {}) {
     code: 'ATD-TEST-1',
     actionNumber: 'REG-0001',
     minutes: 12.5,
+    procedures: null,
     ...overrides,
   });
 }
@@ -97,6 +99,22 @@ test('El identificador de actuación es global y el número de registro es únic
   }), /UNIQUE constraint failed: actions.id/);
   assert.throws(() => insertAction(database, { id: 'action-test-3', agentId: 'agent-no-existe' }), /FOREIGN KEY constraint failed/);
   assert.throws(() => database.exec("DELETE FROM agents WHERE id = 'agent-test-1'"), /FOREIGN KEY constraint failed/);
+});
+
+test('La columna TEXT admite el array JSON de trámites y la lista vacía canónica', (context) => {
+  const database = openDatabase(context);
+  insertAgent(database);
+  const procedures = ['Primer trámite, prueba', 'Segundo trámite con "comillas"'];
+  insertAction(database, { procedures: serializeProcedures(procedures) });
+  insertAction(database, {
+    id: 'action-test-2',
+    actionNumber: 'REG-0002',
+    procedures: serializeProcedures([]),
+  });
+
+  const findProcedures = database.prepare('SELECT procedures FROM actions WHERE id = ?');
+  assert.deepEqual(JSON.parse(findProcedures.get('action-test-1').procedures), procedures);
+  assert.equal(findProcedures.get('action-test-2').procedures, '[]');
 });
 
 test('Las barreras se consultan individualmente y dependen de la actuación', (context) => {

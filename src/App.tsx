@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Icon } from './Icon';
+import { ThemeToggle } from './ThemeToggle';
 import { ActionForm } from './form/ActionForm';
 
 const sections = [
@@ -42,9 +43,12 @@ export function App() {
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
 
       <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-mark"><Icon name="brand" /></span>
-          <span>Registro de<br />actuaciones ATD</span>
+        <div className="sidebar-header">
+          <div className="brand">
+            <span className="brand-mark"><Icon name="brand" /></span>
+            <span>Registro de<br />actuaciones ATD</span>
+          </div>
+          <ThemeToggle />
         </div>
 
         <nav aria-label="Secciones del registro">

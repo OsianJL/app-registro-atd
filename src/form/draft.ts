@@ -8,8 +8,9 @@ import {
 import type { ActionDraft, ValidationErrors } from '../domain/validation.ts';
 
 export type FormProfile = Pick<Agent, 'id' | 'atdCode' | 'employmentOffice'>;
-export type FormDraft = Record<Exclude<ActionField, 'barriers'>, string> & {
+export type FormDraft = Record<Exclude<ActionField, 'barriers' | 'procedures'>, string> & {
   barriers: readonly string[];
+  procedures: readonly string[];
 };
 
 export function createFormDraft(profile: FormProfile, now: Date): FormDraft {
@@ -17,7 +18,14 @@ export function createFormDraft(profile: FormProfile, now: Date): FormDraft {
     Record<ActionField, string>;
   const { atdCode, employmentOffice } = snapshotAgent(profile);
 
-  return { ...values, atdCode, employmentOffice, barriers: [], date: getLocalActionDate(now) };
+  return {
+    ...values,
+    atdCode,
+    employmentOffice,
+    barriers: [],
+    procedures: [],
+    date: getLocalActionDate(now),
+  };
 }
 
 export function isFormFieldVisible(field: ActionField, draft: FormDraft): boolean {

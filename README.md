@@ -25,7 +25,11 @@ En **Nueva actuación**, el código ATD y la oficina pertenecen a un perfil fict
 
 Introduce solo datos ficticios. El borrador vive en la memoria del formulario y se reinicia al recargar la página. **Guardar actuación** valida los campos y confirma que los datos no se han guardado. **Limpiar formulario** pide confirmación si se introdujeron datos y vuelve a proponer la fecha de hoy. Los valores que dejan de aplicar se borran, como los indicadores al quitar la última condición de vulnerabilidad o el sistema operativo al seleccionar **Ninguno**.
 
-Los minutos admiten coma o punto decimal. El código postal conserva sus ceros iniciales. La validación provisional admite el número de registro pendiente. La validación oficial sigue exigiéndolo.
+El selector de tema está disponible en la navegación de escritorio y móvil. La aplicación sigue la preferencia del sistema hasta que se elige un tema. La elección se guarda como `atd-theme` en `localStorage`.
+
+Los minutos admiten coma o punto decimal. El sufijo «min.» solo se muestra junto al control. Los campos con límite muestran su contador, y el código postal conserva sus ceros iniciales. Cuando se elige **Ninguno** como dispositivo, el sistema operativo aparece deshabilitado y se normaliza a `null`. La validación provisional admite el número de registro pendiente. La validación oficial sigue exigiéndolo.
+
+En **Trámite/s realizado/s**, agrega cada texto con **Validar** o Enter. La lista conserva el orden de entrada y permite quitar trámites individualmente. Antes de validar la actuación, incorpora o borra cualquier texto pendiente. El campo sigue siendo opcional.
 
 La compilación habitual en `dist/` deja el formulario pendiente de la habilitación del acceso de agentes. El perfil ficticio se incluye únicamente en el modo local de demostración.
 
@@ -37,7 +41,7 @@ npm test
 npm run preview
 ```
 
-`check` comprueba los tipos del frontend, del Worker y de la configuración de Vite, y genera la compilación habitual. `npm test` comprueba el dominio, el borrador del formulario, la exportación y la migración en SQLite en memoria. `preview` sirve la compilación habitual y el Worker en local en `http://127.0.0.1:4173`. Con ese servidor activo, ejecuta la prueba HTTP desde otra terminal.
+`check` comprueba los tipos del frontend, del Worker y de la configuración de Vite, y genera la compilación habitual. `npm test` comprueba el dominio, el borrador del formulario, la exportación, SQLite, la preferencia visual y el contraste de la paleta. `preview` sirve la compilación habitual y el Worker en local en `http://127.0.0.1:4173`. Con ese servidor activo, ejecuta la prueba HTTP desde otra terminal.
 
 ```sh
 npm run test:smoke
@@ -68,19 +72,22 @@ Cloudflare Workers sirve los archivos estáticos compilados desde el mismo orige
 - El perfil contempla correo único y la fecha de verificación, código ATD único, oficina, rol, estado activo y fecha de creación. La verificación del correo se integrará con la futura autenticación.
 - `actionFields` define los campos y su orden oficial. `getLocalActionDate` permite proponer la fecha de calendario local en formato `AAAA-MM-DD`, editable. Las respuestas categóricas se dejan inicialmente sin seleccionar. Nacionalidad e idioma están marcados para búsqueda y `Elegir` es un texto de ayuda.
 - `validateAction` valida un borrador y devuelve los campos con errores. Los indicadores son obligatorios cuando hay un colectivo distinto de `No` o alguna barrera. El sistema operativo es obligatorio cuando se usa un dispositivo. La macro deja opcionales Trámite/s realizado/s y Resultado de la atención.
-- El código postal es texto. Los minutos se representan como un número finito, admitiendo decimales y sin límites de negocio. El modelo `Action` usa un array para las barreras y `null` para los textos y la selección opcional sin valor.
+- El código postal es texto. Los minutos se representan como un número finito, admitiendo decimales y sin límites de negocio. El modelo `Action` usa arrays para las barreras y los trámites, y `null` para los demás textos y la selección opcional sin valor.
+- Los límites se definen en `actionFields` y los aplica también el dominio. El límite de 150 caracteres se aplica a cada trámite individual.
 
 ## Exportación oficial
 
 Los catálogos guardan un ID estable, una etiqueta y el valor oficial. Cada definición contiene el ID, el valor de exportación y, cuando difiere, la etiqueta visible. Conservan los sinónimos, el orden y la ortografía del Excel, incluido `Informátiva`. Los valores de exportación de Colectivo vulnerable llevan un espacio inicial salvo `No`. La última opción de Asistencia requerida también lleva un espacio inicial. La etiqueta `Multisensorial` se exporta como `multisensorial` al concatenar barreras.
 
-`toOfficialRow` convierte una actuación válida en las 24 celdas oficiales, en el orden del Excel. El valor de Diversidad es `ninguna` si no hay barreras. Cuando las hay, se concatenan en el orden oficial. Los indicadores se exportan vacíos cuando el colectivo es `No` y no hay barreras.
+`toOfficialRow` convierte una actuación válida en las 24 celdas oficiales, en el orden del Excel. **Barrera funcional** es la etiqueta en pantalla de la columna oficial **Diversidad**. Su valor es `ninguna` si no hay barreras. Cuando las hay, se concatenan en el orden oficial. Los indicadores se exportan vacíos cuando el colectivo es `No` y no hay barreras. Los trámites se unen con saltos de línea en una única celda.
 
 `toOfficialCsv` prepara el CSV para Excel con configuración regional española. Usa UTF-8 con BOM, punto y coma como separador, coma decimal y finales de registro CRLF. Escapa comillas y admite saltos de línea dentro de las celdas. Antecede con un apóstrofo los textos que podrían interpretarse como fórmulas. Esta protección se aplica solo al CSV, y la fila oficial conserva sus valores originales. Al importar en Excel, configura **Código Postal** como texto para evitar que Excel elimine ceros iniciales.
 
 ## Esquema D1
 
 `migrations/0001_initial.sql` define agentes, actuaciones y una tabla de relación para consultar cada barrera por separado. Los índices cubren filtros por fecha, agente, oficina histórica, colectivo, resultado y barrera. El esquema asegura unicidad e integridad referencial. El dominio TypeScript aplica los catálogos y las reglas condicionales.
+
+Para las futuras escrituras, `serializeProcedures` prepara el array JSON de trámites para la columna `procedures` de tipo `TEXT`. Una lista vacía se representa como `[]` en memoria y como el texto JSON `"[]"` en D1.
 
 Wrangler funciona sin un binding de base de datos. En la fase de persistencia, define un binding `DB` para este proyecto, genera sus tipos y aplica primero las migraciones en un entorno local con `npm exec -- wrangler d1 migrations apply DB --local`.
 

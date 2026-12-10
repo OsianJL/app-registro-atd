@@ -27,6 +27,10 @@ export function toOfficialRow(action: Action): readonly OfficialCell[] {
         .join(', ') || 'ninguna';
     }
 
+    if (field === 'procedures') {
+      return action.procedures.join('\n');
+    }
+
     if (field === 'vulnerabilityIndicators'
       && !requiresVulnerabilityIndicators(action.vulnerableGroup, action.barriers)) {
       return '';

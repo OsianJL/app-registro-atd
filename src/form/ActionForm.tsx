@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { catalogs, placeholder } from '../domain/catalogs.ts';
-import { actionFields } from '../domain/model.ts';
+import { getActionField } from '../domain/model.ts';
 import type { ActionField, Agent } from '../domain/model.ts';
+import { validateProcedure } from '../domain/validation.ts';
 import { SearchableSelect } from './SearchableSelect';
 import {
   createFormDraft,
@@ -106,7 +107,13 @@ function errorMessage(field: ActionField, error: FormErrors[ActionField]) {
     return undefined;
   }
 
-  const { kind } = actionFields[field];
+  const { kind, maxLength } = getActionField(field);
+
+  if (error === 'tooLong' && maxLength !== undefined) {
+    return kind === 'text-list'
+      ? `Usa un máximo de ${maxLength} caracteres en cada trámite.`
+      : `Usa un máximo de ${maxLength} caracteres.`;
+  }
 
   if (error === 'required') {
     if (kind === 'single') return 'Selecciona una opción.';
@@ -121,8 +128,104 @@ function errorMessage(field: ActionField, error: FormErrors[ActionField]) {
   return 'Revisa el valor introducido.';
 }
 
+function CharacterCounter({ id, used, limit }: { id: string; used: number; limit: number }) {
+  return <p className="form-counter" id={id}>{used} / {limit} caracteres</p>;
+}
+
+type ProcedureListProps = {
+  width: FieldWidth;
+  entries: readonly string[];
+  entry: string;
+  pending: boolean;
+  error: FormErrors['procedures'];
+  onEntryChange: (entry: string) => void;
+  onChange: (entries: readonly string[]) => void;
+};
+
+function ProcedureList({ width, entries, entry, pending, error, onEntryChange, onChange }: ProcedureListProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [entryProblem, setEntryProblem] = useState<ReturnType<typeof validateProcedure>>();
+  const id = controlId('procedures');
+  const { header, label, maxLength } = getActionField('procedures');
+  const message = pending
+    ? 'Valida el trámite escrito o borra el texto antes de guardar la actuación.'
+    : entryProblem === 'invalid' ? 'Introduce un trámite.' : errorMessage('procedures', entryProblem ?? error);
+  const errorId = message ? `${id}-error` : undefined;
+  const describedBy = [
+    `${id}-help`,
+    maxLength === undefined ? undefined : `${id}-count`,
+    errorId,
+  ].filter(Boolean).join(' ');
+
+  function addProcedure() {
+    const problem = validateProcedure(entry);
+    setEntryProblem(problem);
+    if (!problem) {
+      onChange([...entries, entry.trim()]);
+      onEntryChange('');
+    }
+
+    inputRef.current?.focus();
+  }
+
+  return (
+    <div className={`form-field form-field--${width}`}>
+      <label className="form-label" htmlFor={id}>{label ?? header}</label>
+      <p className="procedure-help" id={`${id}-help`}>Incluye los trámites y valídalos uno a uno para crear la lista.</p>
+      <div className="procedure-entry">
+        <input
+          ref={inputRef}
+          id={id}
+          className="form-input"
+          type="text"
+          maxLength={maxLength}
+          value={entry}
+          aria-invalid={Boolean(message) || undefined}
+          aria-describedby={describedBy}
+          onChange={(event) => {
+            setEntryProblem(undefined);
+            onEntryChange(event.currentTarget.value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              addProcedure();
+            }
+          }}
+        />
+        <button type="button" className="form-button" onClick={addProcedure}>Validar</button>
+      </div>
+      {maxLength !== undefined && <CharacterCounter id={`${id}-count`} used={entry.length} limit={maxLength} />}
+      {message && <p className="form-error" id={errorId} role="alert">{message}</p>}
+      <p className="procedure-count" aria-live="polite">
+        {entries.length === 1 ? '1 trámite incluido' : `${entries.length} trámites incluidos`}
+      </p>
+      {entries.length > 0 && (
+        <ol className="procedure-list">
+          {entries.map((procedure, index) => (
+            <li className="procedure-item" key={`${index}-${procedure}`}>
+              <span className="procedure-text">{procedure}</span>
+              <button
+                type="button"
+                className="form-button form-button--remove"
+                aria-label={`Eliminar trámite ${index + 1}`}
+                onClick={() => {
+                  onChange(entries.filter((_, position) => position !== index));
+                  inputRef.current?.focus();
+                }}
+              >
+                Eliminar
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 type ActionControlProps = {
-  field: ActionField;
+  field: Exclude<ActionField, 'procedures'>;
   width: FieldWidth;
   draft: FormDraft;
   error: FormErrors[ActionField];
@@ -130,15 +233,17 @@ type ActionControlProps = {
 };
 
 function ActionControl({ field, width, draft, error, onChange }: ActionControlProps) {
-  const definition = actionFields[field];
+  const definition = getActionField(field);
   const id = controlId(field);
   const labelId = `${id}-label`;
   const message = errorMessage(field, error);
   const errorId = message ? `${id}-error` : undefined;
+  const limit = definition.maxLength;
+  const countId = limit === undefined ? undefined : `${id}-count`;
   const required = isFormFieldRequired(field, draft);
   const label = (
     <>
-      {definition.header}
+      {definition.label ?? definition.header}
       {required && <span className="form-required" aria-hidden="true"> *</span>}
     </>
   );
@@ -178,8 +283,8 @@ function ActionControl({ field, width, draft, error, onChange }: ActionControlPr
 
   const inputValue = field === 'barriers' ? '' : draft[field];
 
-  if (definition.kind === 'single' && !('searchable' in definition)
-    && definition.catalog !== 'vulnerableGroup' && !('optional' in definition)) {
+  if (definition.kind === 'single' && !definition.searchable
+    && definition.catalog !== 'vulnerableGroup' && !definition.optional) {
     return (
       <fieldset className={fieldClass} aria-describedby={errorId} aria-invalid={error ? true : undefined}>
         <legend className="form-label">{label}</legend>
@@ -206,19 +311,20 @@ function ActionControl({ field, width, draft, error, onChange }: ActionControlPr
     );
   }
 
+  const describedBy = [countId, errorId].filter(Boolean).join(' ') || undefined;
   const controlProps = {
     id,
     className: 'form-input',
     value: inputValue,
     required,
     'aria-invalid': error ? true : undefined,
-    'aria-describedby': errorId,
+    'aria-describedby': describedBy,
   };
 
   let control;
   if (definition.kind === 'single') {
     const options = catalogs[definition.catalog];
-    control = 'searchable' in definition ? (
+    control = definition.searchable ? (
       <SearchableSelect
         id={id}
         labelId={labelId}
@@ -227,7 +333,7 @@ function ActionControl({ field, width, draft, error, onChange }: ActionControlPr
         onChange={(value) => onChange(field, value)}
         required={required}
         invalid={Boolean(error)}
-        describedBy={errorId}
+        describedBy={describedBy}
       />
     ) : (
       <select {...controlProps} onChange={(event) => onChange(field, event.currentTarget.value)}>
@@ -239,12 +345,28 @@ function ActionControl({ field, width, draft, error, onChange }: ActionControlPr
     control = (
       <textarea
         {...controlProps}
+        maxLength={limit}
         rows={field === 'memo' ? 4 : 2}
         onChange={(event) => onChange(field, event.currentTarget.value)}
       />
     );
+  } else if (definition.kind === 'number') {
+    control = (
+      <div className="form-input-unit">
+        <input
+          {...controlProps}
+          type="text"
+          inputMode="decimal"
+          onChange={(event) => onChange(field, event.currentTarget.value)}
+        />
+        <span className="form-input-unit-label" aria-hidden="true">min.</span>
+      </div>
+    );
   } else {
     const readOnly = definition.kind === 'profile' || definition.kind === 'sequence';
+    const displayValue = field === 'actionNumber'
+      ? 'Pendiente de asignación'
+      : field === 'operatingSystem' && draft.primaryDevice === 'ninguno' ? 'Ninguno' : inputValue;
     control = (
       <input
         {...controlProps}
@@ -252,8 +374,8 @@ function ActionControl({ field, width, draft, error, onChange }: ActionControlPr
         readOnly={readOnly}
         tabIndex={readOnly ? -1 : undefined}
         disabled={field === 'operatingSystem' && !required}
-        value={definition.kind === 'sequence' ? 'Pendiente de asignación' : inputValue}
-        inputMode={definition.kind === 'number' ? 'decimal' : undefined}
+        value={displayValue}
+        maxLength={limit}
         onChange={readOnly ? undefined : (event) => onChange(field, event.currentTarget.value)}
       />
     );
@@ -263,6 +385,7 @@ function ActionControl({ field, width, draft, error, onChange }: ActionControlPr
     <div className={fieldClass}>
       <label id={labelId} className="form-label" htmlFor={id}>{label}</label>
       {control}
+      {countId && limit !== undefined && <CharacterCounter id={countId} used={inputValue.length} limit={limit} />}
       {errorText}
     </div>
   );
@@ -273,6 +396,8 @@ export function ActionForm({ profile }: { profile: Profile }) {
   const [edited, setEdited] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [status, setStatus] = useState<'validated' | 'cleared' | null>(null);
+  const [procedureEntry, setProcedureEntry] = useState('');
+  const [procedurePending, setProcedurePending] = useState(false);
   const [focusRequest, setFocusRequest] = useState<{ field: ActionField } | null>(null);
   const [resetCount, setResetCount] = useState(0);
   const errors = showErrors ? validateFormDraft(draft) : {};
@@ -289,8 +414,22 @@ export function ActionForm({ profile }: { profile: Profile }) {
     setStatus(null);
   }
 
+  function changeProcedureEntry(entry: string) {
+    setProcedureEntry(entry);
+    setProcedurePending(false);
+    setEdited(true);
+    setStatus(null);
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (procedureEntry.trim()) {
+      setProcedurePending(true);
+      setStatus(null);
+      setFocusRequest({ field: 'procedures' });
+      return;
+    }
+
     const currentErrors = validateFormDraft(draft);
     const firstInvalid = sections.flatMap(({ fields }) => fields).find(([field]) => currentErrors[field]);
 
@@ -310,6 +449,8 @@ export function ActionForm({ profile }: { profile: Profile }) {
     setEdited(false);
     setShowErrors(false);
     setStatus('cleared');
+    setProcedureEntry('');
+    setProcedurePending(false);
     setResetCount((count) => count + 1);
     setFocusRequest({ field: 'date' });
   }
@@ -329,18 +470,36 @@ export function ActionForm({ profile }: { profile: Profile }) {
             {section.title}
           </h2>
           <div className="form-grid">
-            {section.fields.map(([field, width]) => (
-              field === 'vulnerabilityIndicators' && !isFormFieldVisible(field, draft) ? null : (
+            {section.fields.map(([field, width]) => {
+              const key = `${field}-${resetCount}`;
+              if (!isFormFieldVisible(field, draft)) {
+                return null;
+              }
+              if (field === 'procedures') {
+                return (
+                  <ProcedureList
+                    key={key}
+                    width={width}
+                    entries={draft.procedures}
+                    entry={procedureEntry}
+                    pending={procedurePending}
+                    error={errors.procedures}
+                    onEntryChange={changeProcedureEntry}
+                    onChange={(entries) => changeField(field, entries)}
+                  />
+                );
+              }
+              return (
                 <ActionControl
-                  key={`${field}-${resetCount}`}
+                  key={key}
                   field={field}
                   width={width}
                   draft={draft}
                   error={errors[field]}
                   onChange={changeField}
                 />
-              )
-            ))}
+              );
+            })}
           </div>
         </section>
       ))}
