@@ -1,0 +1,118 @@
+.account-registration {
+  display: grid;
+  gap: 1.125rem;
+  max-width: 46rem;
+}
+
+.account-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.account-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.account-fields:disabled .searchable-popup {
+  display: none;
+}
+
+.account-management {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.account-feedback:empty {
+  display: none;
+}
+
+.account-feedback {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  background: var(--surface);
+}
+
+.account-agent {
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.account-agent-summary {
+  padding: 1rem 1.125rem;
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+
+.account-agent-summary:hover {
+  background: var(--hover);
+}
+
+.account-agent[open] .account-agent-summary {
+  border-radius: 0.75rem 0.75rem 0 0;
+}
+
+.account-agent-identity {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.375rem 0.75rem;
+  width: calc(100% - 1.25rem);
+  vertical-align: middle;
+}
+
+.account-agent-identity strong,
+.account-agent-details {
+  overflow-wrap: anywhere;
+}
+
+.account-agent-details {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.account-status {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0.5rem;
+  color: var(--muted);
+  background: var(--surface);
+  font-size: 0.8125rem;
+}
+
+.account-status--pending {
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  background: var(--selected);
+}
+
+.account-status--active {
+  border-color: var(--success);
+  color: var(--success);
+  background: var(--success-surface);
+}
+
+.account-editor,
+.account-self {
+  padding: 1rem 1.125rem;
+  border-top: 1px solid var(--border);
+}
+
+.account-editor {
+  display: grid;
+  gap: 0.875rem;
+}

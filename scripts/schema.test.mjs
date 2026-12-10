@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { serializeProcedures } from '../src/domain/model.ts';
 
 const migration = readFileSync(new URL('../migrations/0001_initial.sql', import.meta.url), 'utf8');
+const profileMigration = readFileSync(new URL('../migrations/0002_agent_profiles.sql', import.meta.url), 'utf8');
 
 function openDatabase(context) {
   const database = new DatabaseSync(':memory:', { enableForeignKeyConstraints: true });
@@ -135,4 +136,28 @@ test('Las barreras se consultan individualmente y dependen de la actuación', (c
 
   database.exec("DELETE FROM actions WHERE id = 'action-test-1'");
   assert.equal(findByBarrier.get('visual'), undefined);
+});
+
+test('La migración de perfiles conserva los agentes, sus estados y las actuaciones existentes', (context) => {
+  const database = openDatabase(context);
+  insertAgent(database);
+  insertAgent(database, { id: 'agent-test-2', email: 'agente-2@example.test', code: 'ATD-TEST-2' });
+  insertAction(database);
+  database.exec(`
+    UPDATE agents SET employment_office = 'Güímar' WHERE id = 'agent-test-1';
+    UPDATE agents SET active = 0 WHERE id = 'agent-test-2';
+  `);
+
+  database.exec(profileMigration);
+
+  const profiles = database.prepare(`
+    SELECT approved, active, office_id, employment_office FROM agents ORDER BY id
+  `).all().map((row) => ({ ...row }));
+  assert.deepEqual(profiles, [
+    { approved: 1, active: 1, office_id: 'sce-guimar', employment_office: 'Güímar' },
+    { approved: 1, active: 0, office_id: null, employment_office: 'Oficina de prueba' },
+  ]);
+  const action = database.prepare('SELECT agent_id, employment_office FROM actions').get();
+  assert.deepEqual({ ...action }, { agent_id: 'agent-test-1', employment_office: 'Oficina de prueba' });
+  assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), []);
 });
