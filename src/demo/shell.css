@@ -28,18 +28,12 @@
   font-weight: 650;
 }
 
-.sidebar-session .sidebar-logout {
+.sidebar-session .sidebar-switch {
   justify-self: start;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   border-color: var(--sidebar-line);
   font-size: 0.875rem;
-}
-
-.session-link {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
 }
 
 @media (max-width: 48rem) {
@@ -63,7 +57,7 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   }
 
-  .sidebar-session .sidebar-logout {
+  .sidebar-session .sidebar-switch {
     grid-column: 2;
     text-align: center;
   }
@@ -73,4 +67,53 @@
   .sidebar .navigation:has(> li:nth-child(4)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.sidebar-switch {
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+
+.demo-notice {
+  margin-block-end: 1.25rem;
+}
+
+.role-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  max-width: 46rem;
+}
+
+.role-choice {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  justify-items: start;
+  gap: 0.875rem;
+}
+
+.role-choice h2,
+.role-choice p {
+  margin: 0;
+}
+
+.role-choice p {
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.role-icon {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  border-radius: 0.75rem;
+  color: var(--selected-text);
+  background: var(--selected);
+}
+
+.role-icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
 }

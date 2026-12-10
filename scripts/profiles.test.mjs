@@ -112,7 +112,7 @@ async function setup(context, config = 'wrangler.local.jsonc') {
     ]);
   }
 
-  return { request, expectStatus, bootstrapAdmin };
+  return { origin, request, expectStatus, bootstrapAdmin };
 }
 
 test('perfiles y permisos del Worker con D1 local aislado', { timeout: 90_000 }, async (suite) => {
@@ -230,12 +230,25 @@ test('perfiles y permisos del Worker con D1 local aislado', { timeout: 90_000 },
   });
 });
 
-test('el Worker de producción exige Access incluso para el HTML y los recursos estáticos', { timeout: 45_000 }, async (suite) => {
-  const { expectStatus } = await setup(suite, 'wrangler.jsonc');
-  for (const path of ['/', '/fixture.js', '/api/health', sessionPath, adminPath]) {
+test('el Worker público sirve la demostración y exige Access para toda la API', { timeout: 45_000 }, async (suite) => {
+  const { origin, expectStatus } = await setup(suite, 'wrangler.jsonc');
+  for (const [path, content] of [['/', 'Fixture ATD'], ['/fixture.js', 'export {};']]) {
+    const response = await fetch(origin + path);
+    assert.equal(response.status, 200);
+    assert.ok((await response.text()).includes(content));
+  }
+  for (const [method, path, body] of [
+    ['GET', '/api/health'],
+    ['GET', sessionPath],
+    ['GET', adminPath],
+    ['POST', profilePath, registration],
+    ['PATCH', `${adminPath}/demo`, { status: 'active' }],
+  ]) {
     await expectStatus(path, 401, {
+      method,
+      body,
       actor: 'admin',
-      headers: { 'Cf-Access-Authenticated-User-Email': 'admin@example.test' },
+      headers: { 'Cf-Access-Authenticated-User-Email': 'admin@example.test', 'X-Demo-Role': 'admin' },
     });
   }
 });

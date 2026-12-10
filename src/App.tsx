@@ -1,89 +1,61 @@
-import { useEffect } from 'react';
-import type { ComponentProps, ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 import { Icon } from './Icon';
 import { ThemeToggle } from './ThemeToggle';
-import { AdminProfiles } from './auth/AdminProfiles';
-import { RegistrationPanel } from './auth/RegistrationPanel';
-import { useSession } from './auth/useSession';
 import { InlineNotice } from './components/ui/InlineNotice';
-import type { Agent } from './domain/model';
+import { AdminProfiles } from './demo/AdminProfiles';
+import { changeDemoProfile, createDemoProfiles, demoProfileIds } from './demo/profiles';
+import type { DemoProfile, DemoRole } from './demo/profiles';
 import { ActionForm } from './form/ActionForm';
-import './auth/session.css';
+import './demo/shell.css';
 
 const sections = [
-  {
-    path: '/',
-    title: 'Nueva actuación',
-    icon: 'add',
-    description: 'Registra las actuaciones de transformación digital que realizas.',
-  },
-  {
-    path: '/mis-registros',
-    title: 'Mis registros',
-    icon: 'records',
-    description: 'Consulta las actuaciones que hayas registrado.',
-  },
-  {
-    path: '/dashboard',
-    title: 'Dashboard',
-    icon: 'chart',
-    description: 'Explora el alcance de las actuaciones de transformación digital.',
-  },
-  {
-    path: '/administracion',
-    title: 'Gestión de perfiles',
-    icon: 'records',
-    description: 'Aprueba altas y gestiona los perfiles de los agentes.',
-  },
+  { path: '/', title: 'Nueva actuación', icon: 'add', description: 'Prueba el formulario de registro con datos ficticios.' },
+  { path: '/mis-registros', title: 'Mis registros', icon: 'records' },
+  { path: '/dashboard', title: 'Dashboard', icon: 'chart', adminOnly: true },
+  { path: '/administracion', title: 'Gestión de perfiles', icon: 'records', adminOnly: true },
+] as const;
+
+const roles = [
+  { id: 'agent', title: 'ATD', icon: 'add', description: 'Prueba el formulario de actuaciones y visita Mis registros.' },
+  { id: 'admin', title: 'Administrador', icon: 'records', description: 'Explora el Dashboard y gestiona perfiles ficticios, además de las secciones de ATD.' },
 ] as const;
 
 type Section = (typeof sections)[number];
-type ProfileSummary = Pick<Agent, 'atdCode' | 'employmentOffice'>;
-
-const agentSections = sections.filter(({ path }) => path === '/' || path === '/mis-registros');
-
-const sessionNotices = {
-  loading: {
-    variant: 'info',
-    title: 'Comprobando la sesión',
-    description: 'Espera un momento mientras se comprueba el acceso.',
-  },
-  expired: {
-    variant: 'warning',
-    title: 'Sesión caducada',
-    description: 'Vuelve a iniciar sesión con Cloudflare Access para continuar.',
-  },
-  denied: {
-    variant: 'error',
-    title: 'Acceso denegado',
-    description: 'Tu cuenta no tiene acceso al registro. Contacta con la administración.',
-  },
-  error: {
-    variant: 'error',
-    title: 'No se pudo comprobar la sesión',
-    description: 'Vuelve a intentarlo en unos instantes.',
-  },
-} as const;
 
 type ShellProps = {
   title: string;
-  path?: string;
   description?: string;
+  path?: string;
   navigation?: readonly Section[];
-  profile?: ProfileSummary;
-  logout?: boolean;
+  profile?: DemoProfile;
+  onNavigate: (path: string) => void;
+  onSwitch: () => void;
   children: ReactNode;
 };
 
-function AppShell({ title, path, description, navigation = [], profile, logout, children }: ShellProps) {
+function AppShell({ title, description, path, navigation, profile, onNavigate, onSwitch, children }: ShellProps) {
+  const previousView = useRef('');
+  const heading = useRef<HTMLHeadingElement>(null);
+
   useEffect(() => {
     document.title = `${title} · Registro de actuaciones ATD`;
-  }, [title]);
+    const view = `${path ?? ''}/${profile?.id ?? ''}`;
+    if (previousView.current && previousView.current !== view) {
+      heading.current?.focus({ preventScroll: true });
+    }
+    previousView.current = view;
+  }, [title, path, profile?.id]);
+
+  function followLink(event: MouseEvent<HTMLAnchorElement>, destination: string) {
+    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    onNavigate(destination);
+  }
 
   return (
     <div className="app-shell">
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
-
       <aside className="sidebar">
         <div className="sidebar-header">
           <div className="brand">
@@ -92,17 +64,14 @@ function AppShell({ title, path, description, navigation = [], profile, logout, 
           </div>
           <ThemeToggle />
         </div>
-
-        {navigation.length > 0 && (
+        {navigation && (
           <nav aria-label="Secciones del registro">
             <ul className="navigation">
               {navigation.map((section) => (
                 <li key={section.path}>
-                  <a
-                    className="navigation-link"
-                    href={section.path}
+                  <a className="navigation-link" href={section.path}
                     aria-current={section.path === path ? 'page' : undefined}
-                  >
+                    onClick={(event) => followLink(event, section.path)}>
                     <Icon name={section.icon} />
                     <span>{section.title}</span>
                   </a>
@@ -111,17 +80,15 @@ function AppShell({ title, path, description, navigation = [], profile, logout, 
             </ul>
           </nav>
         )}
-
         <div className="sidebar-footer">
-          {(profile || logout) && (
+          {profile && (
             <div className="sidebar-session">
-              {profile && (
-                <dl className="sidebar-profile" aria-label="Perfil del agente">
-                  <div><dt>Código ATD</dt><dd>{profile.atdCode}</dd></div>
-                  <div><dt>Oficina de empleo</dt><dd>{profile.employmentOffice}</dd></div>
-                </dl>
-              )}
-              {logout && <a className="navigation-link sidebar-logout" href="/cdn-cgi/access/logout">Cerrar sesión</a>}
+              <dl className="sidebar-profile" aria-label="Perfil de demostración">
+                <div><dt>Perfil</dt><dd>{profile.role === 'admin' ? 'Administrador' : 'ATD'}</dd></div>
+                <div><dt>Código ATD</dt><dd>{profile.atdCode}</dd></div>
+                <div><dt>Oficina de empleo</dt><dd>{profile.employmentOffice}</dd></div>
+              </dl>
+              <button type="button" className="navigation-link sidebar-switch" onClick={onSwitch}>Cambiar de perfil</button>
             </div>
           )}
           <p className="sidebar-caption">Agentes de Transformación Digital</p>
@@ -131,9 +98,13 @@ function AppShell({ title, path, description, navigation = [], profile, logout, 
       <main className="workspace" id="contenido" tabIndex={-1}>
         <div className="workspace-content">
           <header className="page-heading">
-            <h1>{title}</h1>
+            <h1 ref={heading} tabIndex={-1}>{title}</h1>
             {description && <p>{description}</p>}
           </header>
+          <p className="form-mode demo-notice">
+            <strong>Demostración pública</strong>
+            <span>No introduzcas datos reales.</span>
+          </p>
           {children}
         </div>
       </main>
@@ -141,13 +112,26 @@ function AppShell({ title, path, description, navigation = [], profile, logout, 
   );
 }
 
-type NoticeProps = {
-  title: string;
-  description: string;
-  icon?: ComponentProps<typeof Icon>['name'];
-};
+function RoleChooser({ onSelect }: { onSelect: (role: DemoRole) => void }) {
+  return (
+    <div className="role-choices">
+      {roles.map(({ id, title, icon, description }) => (
+        <article className="form-section role-choice" key={id}>
+          <div className="role-icon"><Icon name={icon} /></div>
+          <h2>{title}</h2>
+          <p>{description}</p>
+          <button type="button" className="form-button form-button--primary" onClick={() => onSelect(id)}>
+            {id === 'agent' ? 'Acceder como ATD' : 'Acceder como administrador'}
+          </button>
+        </article>
+      ))}
+    </div>
+  );
+}
 
-function SectionNotice({ title, description, icon = 'records' }: NoticeProps) {
+function SectionNotice({ title, description, icon }: {
+  title: string; description: string; icon: ComponentProps<typeof Icon>['name'];
+}) {
   return (
     <section className="empty-state" aria-labelledby="estado-titulo">
       <div className="empty-state-content">
@@ -161,116 +145,66 @@ function SectionNotice({ title, description, icon = 'records' }: NoticeProps) {
   );
 }
 
-function SectionPlaceholder({ path }: { path: '/mis-registros' | '/dashboard' }) {
-  return path === '/mis-registros' ? (
-    <SectionNotice
-      title="Aún no hay actuaciones registradas"
-      description="Tus actuaciones aparecerán aquí cuando se habilite el historial."
-    />
-  ) : (
-    <SectionNotice
-      title="Panel de análisis en preparación"
-      description="Aquí podrás consultar indicadores sobre las actuaciones registradas."
-      icon="chart"
-    />
-  );
-}
-
-function DemoApp({ path }: { path: string }) {
-  const navigation = sections.filter((section) => section.path !== '/administracion');
-  const section = navigation.find((entry) => entry.path === path) ?? sections[0];
-  const profile = {
-    id: 'agente-demo',
-    atdCode: 'ATD-DEMO',
-    employmentOffice: 'Oficina de demostración',
-  };
-
-  return (
-    <AppShell {...section} navigation={navigation}>
-      {section.path === '/' ? <ActionForm profile={profile} /> : <SectionPlaceholder path={section.path} />}
-    </AppShell>
-  );
-}
-
-function ActiveApp({ profile, path, onExpired }: { profile: Agent; path: string; onExpired: () => void }) {
-  const navigation: readonly Section[] = profile.role === 'admin' ? sections : agentSections;
-  const section = sections.find((entry) => entry.path === path);
-
-  if (!section || !navigation.includes(section)) {
-    return (
-      <AppShell title="Acceso al registro" navigation={navigation} profile={profile} logout>
-        {section ? (
-          <InlineNotice variant="error" title="Acceso denegado">Tu perfil no tiene permiso para acceder a esta sección.</InlineNotice>
-        ) : (
-          <InlineNotice title="Página no encontrada">Selecciona una sección del registro para continuar.</InlineNotice>
-        )}
-      </AppShell>
-    );
-  }
-
-  return (
-    <AppShell {...section} navigation={navigation} profile={profile} logout>
-      {section.path === '/' && <ActionForm profile={profile} />}
-      {(section.path === '/mis-registros' || section.path === '/dashboard') && <SectionPlaceholder path={section.path} />}
-      {section.path === '/administracion' && <AdminProfiles profile={profile} onExpired={onExpired} />}
-    </AppShell>
-  );
-}
-
-function AccountApp({ path }: { path: string }) {
-  const { state, refresh, expire } = useSession();
-
-  if (state.status !== 'authenticated') {
-    const notice = sessionNotices[state.status];
-    const recoveryLink = state.status === 'expired' && (
-      <a className="form-button form-button--primary session-link" href="/">Volver a iniciar sesión</a>
-    );
-    const retryButton = state.status === 'error' && (
-      <button className="form-button" type="button" onClick={refresh}>Reintentar</button>
-    );
-
-    return (
-      <AppShell title="Acceso al registro">
-        <InlineNotice title={notice.title} variant={notice.variant} actions={recoveryLink || retryButton || undefined}>
-          {notice.description}
-        </InlineNotice>
-      </AppShell>
-    );
-  }
-
-  const { email, profile } = state.session;
-  if (!profile) {
-    return (
-      <AppShell title="Completa tu perfil" logout>
-        <RegistrationPanel email={email} onRegistered={refresh} onExpired={expire} />
-      </AppShell>
-    );
-  }
-
-  if (profile.status === 'active' && (profile.role === 'agent' || profile.role === 'admin')) {
-    return <ActiveApp profile={profile} path={path} onExpired={expire} />;
-  }
-
-  return (
-    <AppShell title="Acceso al registro" logout>
-      {profile.status === 'pending' ? (
-        <InlineNotice
-          title="Perfil pendiente de aprobación"
-          variant="warning"
-          actions={<button className="form-button" type="button" onClick={refresh}>Comprobar el estado</button>}
-        >
-          La administración debe aprobar tu perfil antes de que puedas acceder al registro.
-        </InlineNotice>
-      ) : (
-        <InlineNotice variant="error" title="Acceso denegado">
-          Tu perfil está inactivo. Contacta con la administración para solicitar su activación.
-        </InlineNotice>
-      )}
-    </AppShell>
-  );
+function readPath() {
+  return window.location.pathname.replace(/\/$/, '') || '/';
 }
 
 export function App() {
-  const path = window.location.pathname.replace(/\/$/, '') || '/';
-  return import.meta.env.MODE === 'demostracion' ? <DemoApp path={path} /> : <AccountApp path={path} />;
+  const [path, setPath] = useState(readPath);
+  const [role, setRole] = useState<DemoRole | null>(null);
+  const [profiles, setProfiles] = useState(createDemoProfiles);
+
+  useEffect(() => {
+    const onHistory = () => setPath(readPath());
+    window.addEventListener('popstate', onHistory);
+    return () => window.removeEventListener('popstate', onHistory);
+  }, []);
+
+  function navigate(destination: string) {
+    if (readPath() !== destination) window.history.pushState(null, '', destination);
+    setPath(destination);
+    window.scrollTo(0, 0);
+  }
+
+  function select(nextRole: DemoRole | null) {
+    setProfiles(createDemoProfiles());
+    setRole(nextRole);
+    navigate('/');
+  }
+
+  const shellActions = { onNavigate: navigate, onSwitch: () => select(null) };
+  const profile = role && profiles.find(({ id }) => id === demoProfileIds[role]);
+
+  if (!profile) {
+    return (
+      <AppShell title="Registro de actuaciones ATD" description="Elige un perfil ficticio para explorar la aplicación." {...shellActions}>
+        <RoleChooser onSelect={select} />
+      </AppShell>
+    );
+  }
+
+  const navigation = sections.filter((section) => role === 'admin' || !('adminOnly' in section));
+  const section = navigation.find((entry) => entry.path === path);
+
+  return (
+    <AppShell title={section?.title ?? 'Sección no disponible'}
+      description={section && 'description' in section ? section.description : undefined}
+      path={path} navigation={navigation} profile={profile} {...shellActions}>
+      {!section && <InlineNotice title="Sección no disponible">Elige una sección del menú para continuar.</InlineNotice>}
+      {section?.path === '/' && <ActionForm profile={profile} />}
+      {section?.path === '/mis-registros' && (
+        <SectionNotice title="Sin actuaciones registradas" description="El formulario de demostración valida las actuaciones sin crear un historial." icon="records" />
+      )}
+      {section?.path === '/dashboard' && (
+        <SectionNotice title="Vista de Dashboard" description="Esta sección está reservada para la futura demostración de indicadores." icon="chart" />
+      )}
+      {section?.path === '/administracion' && (
+        <AdminProfiles profiles={profiles} onChange={(id, changes) => {
+          const result = changeDemoProfile(profiles, id, changes);
+          if ('error' in result) return result.error;
+          setProfiles(result.profiles);
+        }} />
+      )}
+    </AppShell>
+  );
 }
