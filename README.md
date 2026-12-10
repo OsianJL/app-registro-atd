@@ -33,6 +33,18 @@ En **Trámite/s realizado/s**, agrega cada texto con **Validar** o Enter. La lis
 
 El perfil ficticio del formulario se incluye únicamente en `dist-demo/`. La compilación habitual en `dist/` consulta la sesión y exige un perfil activo para mostrar el formulario.
 
+## Confirmaciones, notificaciones y avisos
+
+Los componentes compartidos están en `src/components/ui/` y usan los colores de ambos temas. Reutilízalos en las pantallas nuevas.
+
+| Componente | Uso |
+| --- | --- |
+| `ConfirmDialog` | Pasa `details` con `title`, `message`, `confirmLabel` y, si procede, `context`, `variant` o `busyLabel`. Usa `null` para cerrarlo. `onCancel` y `onConfirm` controlan la decisión. Marca `busy` durante una petición y muestra el motivo de un fallo con `error` para permitir reintentar o cancelar. |
+| `ToastProvider` y `useToasts` | El proveedor ya envuelve la aplicación. Usa `notify({ variant: 'success', title: 'Cambios guardados correctamente' })` tras confirmar una operación. También admite las variantes `info`, `warning` y `error`, y una descripción. |
+| `InlineNotice` | Usa `variant`, un `title` opcional y el mensaje como contenido cuando el aviso deba seguir visible. Usa `actions` para ofrecer una acción, como reintentar. |
+
+El diálogo usa `showModal()` para aislar el foco. Empieza en **Cancelar**, admite Escape mientras está disponible y devuelve el foco al control de origen. Si ese control se desmonta o deshabilita, pasa al perfil correspondiente o al contenido principal. Las notificaciones informativas y de éxito se cierran tras cinco segundos de tiempo activo. El contador se pausa con el puntero o el foco dentro de la notificación. Los avisos importantes permanecen hasta que se cierran o resuelven.
+
 ## Compilación y pruebas
 
 ```sh
@@ -65,7 +77,7 @@ La prueba comprueba las rutas de la interfaz, la entrega de JavaScript y las res
 | `wrangler.local.jsonc` | Entrada de pruebas y D1 emulada en loopback. |
 | `vite.config.ts` | Configura las compilaciones habitual (`dist/`) y de demostración (`dist-demo/`). |
 | `scripts/smoke.mjs` | Prueba HTTP local con Node.js. |
-| `scripts/*.test.mjs` | Pruebas de JWT, perfiles, borrador, dominio, CSV, SQLite y tema. |
+| `scripts/*.test.mjs` | Pruebas de JWT, perfiles, borrador, dominio, CSV, SQLite y tema. Incluye una comprobación de que la interfaz no invoca las ventanas nativas de alerta, confirmación ni solicitud de texto. |
 
 Cloudflare Workers sirve los archivos estáticos compilados desde el mismo origen que la API. Para verificar el empaquetado con Wrangler sin publicar, ejecuta `npm exec -- wrangler deploy --dry-run` después de compilar. El Worker devuelve un 404 JSON para las rutas de API desconocidas. Mis registros y Dashboard conservan sus estados provisionales.
 

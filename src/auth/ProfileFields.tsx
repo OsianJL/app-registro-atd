@@ -62,3 +62,12 @@ export function ProfileFields({
     </fieldset>
   );
 }
+export function ProfileConfirmationContext({ email, atdCode, office }: { email: string; atdCode: string; office: string }) {
+  return (
+    <dl>
+      <div><dt>Correo electrónico</dt><dd>{email}</dd></div>
+      <div><dt>Código de ATD</dt><dd>{atdCode}</dd></div>
+      <div><dt>Oficina de Empleo</dt><dd>{office}</dd></div>
+    </dl>
+  );
+}

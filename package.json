@@ -12,7 +12,7 @@
     "build": "vite build",
     "check": "npm run typecheck && npm run build",
     "preview": "wrangler dev --config wrangler.local.jsonc --local --ip 127.0.0.1 --port 4173",
-    "test": "node --experimental-strip-types --experimental-sqlite --test scripts/access.test.mjs scripts/agents.test.mjs scripts/domain.test.mjs scripts/form-draft.test.mjs scripts/schema.test.mjs scripts/theme.test.mjs scripts/contrast.test.mjs",
+    "test": "node --experimental-strip-types --experimental-sqlite --test scripts/access.test.mjs scripts/agents.test.mjs scripts/domain.test.mjs scripts/form-draft.test.mjs scripts/schema.test.mjs scripts/theme.test.mjs scripts/contrast.test.mjs scripts/ui.test.mjs",
     "test:smoke": "node scripts/smoke.mjs",
     "test:profiles": "node --test scripts/profiles.test.mjs",
     "db:migrate:local": "wrangler d1 migrations apply DB --config wrangler.local.jsonc --local"

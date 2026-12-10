@@ -5,6 +5,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { AdminProfiles } from './auth/AdminProfiles';
 import { RegistrationPanel } from './auth/RegistrationPanel';
 import { useSession } from './auth/useSession';
+import { InlineNotice } from './components/ui/InlineNotice';
 import type { Agent } from './domain/model';
 import { ActionForm } from './form/ActionForm';
 import './auth/session.css';
@@ -43,22 +44,26 @@ const agentSections = sections.filter(({ path }) => path === '/' || path === '/m
 
 const sessionNotices = {
   loading: {
+    variant: 'info',
     title: 'Comprobando la sesión',
     description: 'Espera un momento mientras se comprueba el acceso.',
   },
   expired: {
+    variant: 'warning',
     title: 'Sesión caducada',
     description: 'Vuelve a iniciar sesión con Cloudflare Access para continuar.',
   },
   denied: {
+    variant: 'error',
     title: 'Acceso denegado',
     description: 'Tu cuenta no tiene acceso al registro. Contacta con la administración.',
   },
   error: {
+    variant: 'error',
     title: 'No se pudo comprobar la sesión',
     description: 'Vuelve a intentarlo en unos instantes.',
   },
-};
+} as const;
 
 type ShellProps = {
   title: string;
@@ -140,19 +145,14 @@ type NoticeProps = {
   title: string;
   description: string;
   icon?: ComponentProps<typeof Icon>['name'];
-  children?: ReactNode;
-  live?: boolean;
 };
 
-function Notice({ title, description, icon = 'records', children, live }: NoticeProps) {
+function SectionNotice({ title, description, icon = 'records' }: NoticeProps) {
   return (
     <section className="empty-state" aria-labelledby="estado-titulo">
       <div className="empty-state-content">
-        <div role={live ? 'status' : undefined}>
-          <h2 id="estado-titulo">{title}</h2>
-          <p>{description}</p>
-        </div>
-        {children && <div className="session-actions">{children}</div>}
+        <h2 id="estado-titulo">{title}</h2>
+        <p>{description}</p>
       </div>
       <div className="empty-state-art" aria-hidden="true">
         <span className="empty-state-icon"><Icon name={icon} /></span>
@@ -163,12 +163,12 @@ function Notice({ title, description, icon = 'records', children, live }: Notice
 
 function SectionPlaceholder({ path }: { path: '/mis-registros' | '/dashboard' }) {
   return path === '/mis-registros' ? (
-    <Notice
+    <SectionNotice
       title="Aún no hay actuaciones registradas"
       description="Tus actuaciones aparecerán aquí cuando se habilite el historial."
     />
   ) : (
-    <Notice
+    <SectionNotice
       title="Panel de análisis en preparación"
       description="Aquí podrás consultar indicadores sobre las actuaciones registradas."
       icon="chart"
@@ -200,9 +200,9 @@ function ActiveApp({ profile, path, onExpired }: { profile: Agent; path: string;
     return (
       <AppShell title="Acceso al registro" navigation={navigation} profile={profile} logout>
         {section ? (
-          <Notice title="Acceso denegado" description="Tu perfil no tiene permiso para acceder a esta sección." />
+          <InlineNotice variant="error" title="Acceso denegado">Tu perfil no tiene permiso para acceder a esta sección.</InlineNotice>
         ) : (
-          <Notice title="Página no encontrada" description="Selecciona una sección del registro para continuar." />
+          <InlineNotice title="Página no encontrada">Selecciona una sección del registro para continuar.</InlineNotice>
         )}
       </AppShell>
     );
@@ -221,12 +221,19 @@ function AccountApp({ path }: { path: string }) {
   const { state, refresh, expire } = useSession();
 
   if (state.status !== 'authenticated') {
+    const notice = sessionNotices[state.status];
+    const recoveryLink = state.status === 'expired' && (
+      <a className="form-button form-button--primary session-link" href="/">Volver a iniciar sesión</a>
+    );
+    const retryButton = state.status === 'error' && (
+      <button className="form-button" type="button" onClick={refresh}>Reintentar</button>
+    );
+
     return (
       <AppShell title="Acceso al registro">
-        <Notice {...sessionNotices[state.status]} live>
-          {state.status === 'expired' && <a className="form-button form-button--primary session-link" href="/">Volver a iniciar sesión</a>}
-          {state.status === 'error' && <button className="form-button" type="button" onClick={refresh}>Reintentar</button>}
-        </Notice>
+        <InlineNotice title={notice.title} variant={notice.variant} actions={recoveryLink || retryButton || undefined}>
+          {notice.description}
+        </InlineNotice>
       </AppShell>
     );
   }
@@ -247,19 +254,17 @@ function AccountApp({ path }: { path: string }) {
   return (
     <AppShell title="Acceso al registro" logout>
       {profile.status === 'pending' ? (
-        <Notice
+        <InlineNotice
           title="Perfil pendiente de aprobación"
-          description="La administración debe aprobar tu perfil antes de que puedas acceder al registro."
-          live
+          variant="warning"
+          actions={<button className="form-button" type="button" onClick={refresh}>Comprobar el estado</button>}
         >
-          <button className="form-button" type="button" onClick={refresh}>Comprobar el estado</button>
-        </Notice>
+          La administración debe aprobar tu perfil antes de que puedas acceder al registro.
+        </InlineNotice>
       ) : (
-        <Notice
-          title="Acceso denegado"
-          description="Tu perfil está inactivo. Contacta con la administración para solicitar su activación."
-          live
-        />
+        <InlineNotice variant="error" title="Acceso denegado">
+          Tu perfil está inactivo. Contacta con la administración para solicitar su activación.
+        </InlineNotice>
       )}
     </AppShell>
   );

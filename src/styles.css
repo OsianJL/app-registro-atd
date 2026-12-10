@@ -23,12 +23,15 @@
   --error-surface: light-dark(#fff0f1, #402832);
   --success: light-dark(#235842, #a6eac5);
   --success-surface: light-dark(#e5f4eb, #193c32);
+  --warning: light-dark(#783f0c, #ffdb8d);
+  --warning-surface: light-dark(#fff0d9, #49341c);
   --art-start: light-dark(#f2f7ff, #253753);
   --art-end: light-dark(#dceafa, #17253a);
   --art-line: light-dark(#abc6e4, #607b9c);
   --art-overlay: light-dark(#ffffff73, #263d5980);
   --shadow: light-dark(#14253b14, #00000052);
   --shadow-raised: light-dark(#14253b2b, #00000080);
+  --overlay: #0a1320a3;
   --sidebar: #14253b;
   --sidebar-text: #f3f8ff;
   --sidebar-muted: #b7c8db;

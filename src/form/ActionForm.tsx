@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import type { ConfirmationDetails } from '../components/ui/ConfirmDialog';
+import { useToasts } from '../components/ui/ToastProvider';
 import { catalogs, placeholder } from '../domain/catalogs.ts';
 import { getActionField } from '../domain/model.ts';
 import type { ActionField, Agent } from '../domain/model.ts';
@@ -97,6 +100,12 @@ type Profile = Pick<Agent, 'id' | 'atdCode' | 'employmentOffice'>;
 type FieldValue = string | readonly string[];
 
 const successMessage = 'Formulario validado correctamente. Modo de prueba: los datos no se han guardado.';
+const clearConfirmation: ConfirmationDetails = {
+  title: 'Limpiar formulario',
+  message: 'Se borrarán los datos introducidos, incluidos los trámites añadidos. Podrás empezar una nueva actuación.',
+  confirmLabel: 'Limpiar formulario',
+  variant: 'danger',
+};
 
 function controlId(field: ActionField) {
   return `actuacion-${field}`;
@@ -395,12 +404,14 @@ export function ActionForm({ profile }: { profile: Profile }) {
   const [draft, setDraft] = useState(() => createFormDraft(profile, new Date()));
   const [edited, setEdited] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
-  const [status, setStatus] = useState<'validated' | 'cleared' | null>(null);
+  const [status, setStatus] = useState<'validated' | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [procedureEntry, setProcedureEntry] = useState('');
   const [procedurePending, setProcedurePending] = useState(false);
   const [focusRequest, setFocusRequest] = useState<{ field: ActionField } | null>(null);
   const [resetCount, setResetCount] = useState(0);
   const errors = showErrors ? validateFormDraft(draft) : {};
+  const { notify } = useToasts();
 
   useEffect(() => {
     if (focusRequest) {
@@ -440,19 +451,17 @@ export function ActionForm({ profile }: { profile: Profile }) {
     }
   }
 
-  function clear() {
-    if (edited && !window.confirm('¿Quieres limpiar el formulario? Se borrarán los datos introducidos.')) {
-      return;
-    }
-
+  function clear(focusDate: boolean) {
+    setConfirmClear(false);
     setDraft(createFormDraft(profile, new Date()));
     setEdited(false);
     setShowErrors(false);
-    setStatus('cleared');
+    setStatus(null);
     setProcedureEntry('');
     setProcedurePending(false);
     setResetCount((count) => count + 1);
-    setFocusRequest({ field: 'date' });
+    setFocusRequest(focusDate ? { field: 'date' } : null);
+    notify({ variant: 'success', title: 'Formulario limpio' });
   }
 
   return (
@@ -515,13 +524,24 @@ export function ActionForm({ profile }: { profile: Profile }) {
           aria-atomic="true"
         >
           {status === 'validated' && successMessage}
-          {status === 'cleared' && 'Formulario limpio.'}
         </div>
         <div className="form-actions">
-          <button type="button" className="form-button" onClick={clear}>Limpiar formulario</button>
+          <button type="button" className="form-button" onClick={(event) => {
+            if (edited) {
+              event.currentTarget.focus();
+              setConfirmClear(true);
+            } else {
+              clear(true);
+            }
+          }}>Limpiar formulario</button>
           <button type="submit" className="form-button form-button--primary">Guardar actuación</button>
         </div>
       </div>
+      <ConfirmDialog
+        details={confirmClear ? clearConfirmation : null}
+        onCancel={() => setConfirmClear(false)}
+        onConfirm={() => clear(false)}
+      />
     </form>
   );
 }

@@ -1,7 +1,11 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import type { ConfirmationDetails } from '../components/ui/ConfirmDialog';
+import { useToasts } from '../components/ui/ToastProvider';
 import { getOffice, isAtdCode } from '../domain/agents';
-import { ProfileFields, readProfileSelection } from './ProfileFields';
+import type { ProfileInput } from '../domain/agents';
+import { ProfileConfirmationContext, ProfileFields, readProfileSelection } from './ProfileFields';
 import { profileMutationHeaders, sessionExpired } from './profileRequests';
 
 type RegistrationPanelProps = {
@@ -10,13 +14,13 @@ type RegistrationPanelProps = {
   onExpired: () => void;
 };
 
-type Feedback = 'missing' | 'duplicate' | 'request';
+type Feedback = 'missing' | 'duplicate';
 
 const messages: Record<Feedback, string> = {
   missing: 'Selecciona un código de ATD y una oficina del catálogo.',
   duplicate: 'El código de ATD ya está asignado. Selecciona otro.',
-  request: 'No se pudo registrar el perfil. Inténtalo de nuevo.',
 };
+const requestError = 'No se pudo registrar el perfil. Inténtalo de nuevo.';
 
 export function RegistrationPanel({ email, onRegistered, onExpired }: RegistrationPanelProps) {
   const id = useId();
@@ -24,10 +28,14 @@ export function RegistrationPanel({ email, onRegistered, onExpired }: Registrati
   const [officeId, setOfficeId] = useState('');
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<{ details: ConfirmationDetails; profile: ProfileInput } | null>(null);
+  const inFlight = useRef(false);
+  const { notify } = useToasts();
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (inFlight.current || confirmation) return;
 
     const profile = readProfileSelection(atdCode, officeId);
     if (!profile) {
@@ -36,38 +44,55 @@ export function RegistrationPanel({ email, onRegistered, onExpired }: Registrati
       return;
     }
 
-    const office = getOffice(profile.officeId)?.name;
-    if (!window.confirm(`¿Registrar el perfil con el código ${profile.atdCode} y la oficina ${office}? Quedará pendiente de aprobación.`)) {
-      return;
-    }
-
-    setSaving(true);
+    (event.nativeEvent as SubmitEvent).submitter?.focus();
+    setDialogError(null);
     setFeedback(null);
+    setConfirmation({
+      profile,
+      details: {
+        title: 'Registrar perfil',
+        message: 'El perfil quedará pendiente de aprobación. Podrás acceder al registro cuando un administrador lo apruebe.',
+        context: <ProfileConfirmationContext email={email} atdCode={profile.atdCode} office={getOffice(profile.officeId)?.name ?? ''} />,
+        confirmLabel: 'Registrar perfil',
+        busyLabel: 'Registrando perfil…',
+      },
+    });
+  }
+
+  async function register() {
+    if (inFlight.current || !confirmation) return;
+    inFlight.current = true;
+    setSaving(true);
+    setDialogError(null);
     try {
       const response = await fetch('/api/profile', {
         method: 'POST',
         redirect: 'manual',
         headers: profileMutationHeaders,
-        body: JSON.stringify(profile),
+        body: JSON.stringify(confirmation.profile),
       });
 
       if (sessionExpired(response)) {
         onExpired();
       } else if (response.status === 409) {
         const conflict: { code?: string } | null = await response.json().catch(() => null);
+        setConfirmation(null);
         if (conflict?.code === 'profile-exists') {
           onRegistered();
         } else {
           setFeedback('duplicate');
         }
       } else if (response.ok) {
+        setConfirmation(null);
+        notify({ variant: 'success', title: 'Perfil registrado correctamente' });
         onRegistered();
       } else {
-        setFeedback('request');
+        setDialogError(requestError);
       }
     } catch {
-      setFeedback('request');
+      setDialogError(requestError);
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
@@ -108,6 +133,13 @@ export function RegistrationPanel({ email, onRegistered, onExpired }: Registrati
           {saving ? 'Registrando perfil…' : 'Registrar perfil'}
         </button>
       </div>
+      <ConfirmDialog
+        details={confirmation?.details ?? null}
+        busy={saving}
+        error={dialogError}
+        onCancel={() => setConfirmation(null)}
+        onConfirm={() => void register()}
+      />
     </form>
   );
 }
