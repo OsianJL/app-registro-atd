@@ -1,11 +1,11 @@
 import { catalogs } from './catalogs.ts';
-import { actionFieldOrder, actionFields } from './model.ts';
+import { actionFieldOrder, actionFields, getActionField } from './model.ts';
 import type { ActionField } from './model.ts';
 
 type CatalogKey = keyof typeof catalogs;
-type ActionDraft = Partial<Record<ActionField, unknown>>;
-type ValidationError = 'required' | 'invalid';
-type ValidationErrors = Partial<Record<ActionField, ValidationError>>;
+export type ActionDraft = Partial<Record<ActionField, unknown>>;
+type ValidationError = 'required' | 'invalid' | 'tooLong';
+export type ValidationErrors = Partial<Record<ActionField, ValidationError>>;
 
 function isOption(catalog: CatalogKey, value: unknown): boolean {
   return catalogs[catalog].some(({ id }) => id === value);
@@ -38,7 +38,7 @@ export function requiresVulnerabilityIndicators(group: unknown, barriers: unknow
     || (Array.isArray(barriers) && barriers.some((value) => isOption('barriers', value)));
 }
 
-function isRequired(field: ActionField, draft: ActionDraft): boolean {
+export function isActionFieldRequired(field: ActionField, draft: ActionDraft): boolean {
   switch (field) {
     case 'vulnerabilityIndicators':
       return requiresVulnerabilityIndicators(draft.vulnerableGroup, draft.barriers);
@@ -49,8 +49,36 @@ function isRequired(field: ActionField, draft: ActionDraft): boolean {
   }
 }
 
+function exceedsMaxLength(field: ActionField, value: string): boolean {
+  const { maxLength } = getActionField(field);
+  return maxLength !== undefined && value.length > maxLength;
+}
+
+export function validateProcedure(value: unknown): 'invalid' | 'tooLong' | undefined {
+  if (typeof value !== 'string' || value.trim() === '') {
+    return 'invalid';
+  }
+
+  return exceedsMaxLength('procedures', value) ? 'tooLong' : undefined;
+}
+
+function validateProcedures(value: unknown): 'invalid' | 'tooLong' | undefined {
+  if (!Array.isArray(value)) {
+    return 'invalid';
+  }
+
+  for (const procedure of value) {
+    const error = validateProcedure(procedure);
+    if (error) {
+      return error;
+    }
+  }
+
+  return undefined;
+}
+
 function isValid(field: ActionField, value: unknown): boolean {
-  const definition = actionFields[field];
+  const definition = getActionField(field);
 
   switch (definition.kind) {
     case 'single':
@@ -74,16 +102,26 @@ export function validateAction(draft: ActionDraft): ValidationErrors {
   for (const field of actionFieldOrder) {
     const value = draft[field];
 
+    if (field === 'procedures') {
+      const error = value === undefined ? undefined : validateProcedures(value);
+      if (error) {
+        errors[field] = error;
+      }
+      continue;
+    }
+
     if (field === 'barriers' && value === undefined) {
       continue;
     }
 
     if (field !== 'barriers' && (value === undefined || value === null || value === '')) {
-      if (isRequired(field, draft)) {
+      if (isActionFieldRequired(field, draft)) {
         errors[field] = 'required';
       }
     } else if (!isValid(field, value)) {
       errors[field] = 'invalid';
+    } else if (typeof value === 'string' && exceedsMaxLength(field, value)) {
+      errors[field] = 'tooLong';
     }
   }
 

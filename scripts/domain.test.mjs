@@ -2,8 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { catalogs, placeholder } from '../src/domain/catalogs.ts';
 import { officialHeaders, toOfficialCsv, toOfficialRow } from '../src/domain/export.ts';
-import { actionFields, getLocalActionDate, snapshotAgent } from '../src/domain/model.ts';
-import { validateAction } from '../src/domain/validation.ts';
+import {
+  actionFields,
+  getActionField,
+  getLocalActionDate,
+  serializeProcedures,
+  snapshotAgent,
+} from '../src/domain/model.ts';
+import { validateAction, validateProcedure } from '../src/domain/validation.ts';
 
 const expectedHeaders = [
   'Código de ATD',
@@ -76,7 +82,7 @@ function action(overrides = {}) {
     vulnerableGroup: 'no',
     vulnerabilityIndicators: null,
     barriers: [],
-    procedures: null,
+    procedures: [],
     assistance: 'ninguna',
     officeStaffHelp: 'si',
     minutesSpent: 12.5,
@@ -129,6 +135,8 @@ test('solo diversidad admite varias opciones y los demás catálogos admiten una
     'outcome',
   ]);
   assert.deepEqual(multiple.map(([field]) => field), ['barriers']);
+  assert.equal(getActionField('barriers').label, 'Barrera funcional');
+  assert.equal(getActionField('barriers').header, 'Diversidad');
 
   for (const [field, { catalog }] of single) {
     const [option] = catalogs[catalog];
@@ -217,6 +225,50 @@ test('los demás catálogos mantienen todas las opciones originales de exportaci
   }
 });
 
+test('el dominio aplica los límites configurados sin modificar el texto recibido', () => {
+  const limits = {
+    postalCode: 5,
+    vulnerabilityIndicators: 1000,
+    procedures: 150,
+    operatingSystem: 100,
+    alternativeChannel: 250,
+    digitalBarrierReason: 500,
+    memo: 2000,
+  };
+  const configured = Object.entries(actionFields)
+    .filter(([, field]) => 'maxLength' in field)
+    .map(([id, field]) => [id, field.maxLength]);
+  assert.deepEqual(Object.fromEntries(configured), limits);
+
+  for (const [field, limit] of Object.entries(limits)) {
+    const text = 'á'.repeat(limit);
+    const excess = text + 'x';
+    const valid = field === 'procedures' ? [text, text] : text;
+    const invalid = field === 'procedures' ? [text, excess] : excess;
+    assert.deepEqual(validateAction(action({ [field]: valid })), {});
+
+    const record = action({ [field]: invalid });
+    assert.equal(validateAction(record)[field], 'tooLong', field);
+    assert.deepEqual(record[field], field === 'procedures' ? [text, excess] : excess);
+  }
+});
+
+test('los trámites admiten una lista ordenada de textos no vacíos y se serializan como JSON', () => {
+  assert.equal(getActionField('procedures').kind, 'text-list');
+  assert.deepEqual(validateAction(action()), {});
+  assert.equal(serializeProcedures([]), '[]');
+
+  const procedures = ['Trámite de prueba', 'Otro trámite, con "comillas"'];
+  assert.deepEqual(validateAction(action({ procedures })), {});
+  assert.deepEqual(JSON.parse(serializeProcedures(procedures)), procedures);
+  for (const invalid of ['', 'Trámite antiguo', null, [''], ['  \t '], [5], Array(1)]) {
+    assert.equal(validateAction(action({ procedures: invalid })).procedures, 'invalid');
+  }
+  assert.equal(validateProcedure('  \t '), 'invalid');
+  assert.equal(validateProcedure('x'.repeat(151)), 'tooLong');
+  assert.equal(validateProcedure('x'.repeat(150)), undefined);
+});
+
 test('el sistema operativo es obligatorio cuando se usa un dispositivo', () => {
   assert.deepEqual(validateAction(action({ operatingSystem: null })), { operatingSystem: 'required' });
   assert.deepEqual(validateAction(action({ primaryDevice: 'ninguno', operatingSystem: null })), {});
@@ -240,7 +292,7 @@ test('la exportación conserva espacios originales, resultado e indicadores apli
     vulnerableGroup: 'extranjeria',
     vulnerabilityIndicators: 'Indicador ficticio',
     assistance: 'total',
-    procedures: 'Trámite ficticio',
+    procedures: ['Trámite ficticio'],
     outcome: 'incompleto-parcial',
   }));
 
@@ -294,4 +346,16 @@ test('el CSV neutraliza prefijos de fórmula y deja intacta la fila oficial', ()
     assert.equal(toOfficialRow(record)[22], record.memo);
     assert.ok(toOfficialCsv([record]).includes(`;"'${record.memo}";""`), JSON.stringify(record.memo));
   }
+});
+
+test('varios trámites se exportan en orden en una sola celda, incluso con fórmulas o comillas', () => {
+  const line = 'Atención, "prueba"; opción';
+  const record = action({ procedures: [line, '=1+1'] });
+  const row = toOfficialRow(record);
+  assert.equal(row.length, 24);
+  assert.equal(row[12], `${line}\n=1+1`);
+  assert.ok(toOfficialCsv([record]).includes(';"Atención, ""prueba""; opción\n=1+1";'));
+
+  const startsWithFormula = action({ procedures: ['=1+1', line] });
+  assert.ok(toOfficialCsv([startsWithFormula]).includes(`;"'=1+1\nAtención, ""prueba""; opción";`));
 });

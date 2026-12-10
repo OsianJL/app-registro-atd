@@ -144,6 +144,7 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+dist-demo/
 
 # Astro generated types
 .astro/
